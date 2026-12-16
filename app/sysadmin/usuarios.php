@@ -1,6 +1,7 @@
 <?php
 $pagina = 'usuarios';
-$titulo = 'Usuários (todas empresas)';
+$titulo = 'Usuários';
+$subtitulo = 'Usuários de todas as empresas (até 500 por consulta). Filtre por empresa ou perfil.';
 require_once __DIR__ . '/_layout.php';
 
 $pdo = db();
@@ -25,11 +26,8 @@ $users = $users->fetchAll();
 $empresas_list = $pdo->query("SELECT id, nome_fantasia, razao_social FROM dot_empresas ORDER BY nome_fantasia")->fetchAll();
 ?>
 
-<h1>👥 Usuários do Sistema (todas as empresas)</h1>
-
-<div style="margin-bottom:16px;">
-    <form method="get" style="display:inline;">
-        <label style="color:#94a3b8; margin-right:8px;">Empresa:</label>
+<form method="get" class="form-inline" aria-label="Filtrar usuários">
+    <label>Empresa
         <select name="empresa" onchange="this.form.submit()">
             <option value="0">Todas</option>
             <?php foreach ($empresas_list as $e): ?>
@@ -38,8 +36,8 @@ $empresas_list = $pdo->query("SELECT id, nome_fantasia, razao_social FROM dot_em
                 </option>
             <?php endforeach; ?>
         </select>
-
-        <label style="color:#94a3b8; margin-left:16px; margin-right:8px;">Perfil:</label>
+    </label>
+    <label>Perfil
         <select name="perfil" onchange="this.form.submit()">
             <option value="todos">Todos</option>
             <option value="admin" <?= $perfil==='admin'?'selected':'' ?>>Admin empresa</option>
@@ -47,12 +45,18 @@ $empresas_list = $pdo->query("SELECT id, nome_fantasia, razao_social FROM dot_em
             <option value="rh" <?= $perfil==='rh'?'selected':'' ?>>RH</option>
             <option value="funcionario" <?= $perfil==='funcionario'?'selected':'' ?>>Funcionário</option>
         </select>
-    </form>
-</div>
+    </label>
+    <noscript><button class="btn btn-secondary">Filtrar</button></noscript>
+</form>
 
 <div class="panel">
-    <h2 style="margin-top:0;">Total: <?= count($users) ?> usuário(s)</h2>
-    <table>
+    <div class="panel-head">
+        <h2><?= icon('funcionarios', 18) ?>Usuários</h2>
+        <span class="sec mono"><?= count($users) ?> usuário(s)</span>
+    </div>
+    <?php if ($users): ?>
+    <div class="tbl-wrap">
+    <table class="tbl">
         <thead>
             <tr>
                 <th>#</th>
@@ -68,22 +72,31 @@ $empresas_list = $pdo->query("SELECT id, nome_fantasia, razao_social FROM dot_em
         <tbody>
         <?php foreach ($users as $u): ?>
             <tr>
-                <td>#<?= $u['id'] ?></td>
+                <td class="t sec">#<?= $u['id'] ?></td>
                 <td>
-                    <a href="empresas.php?id=<?= $u['empresa_id'] ?>" style="color:#3b82f6;">
+                    <a href="empresas.php?id=<?= $u['empresa_id'] ?>">
                         <?= htmlspecialchars($u['nome_fantasia'] ?: $u['razao_social'] ?: '—') ?>
                     </a>
                 </td>
-                <td class="muted"><?= htmlspecialchars($u['matricula'] ?: '—') ?></td>
+                <td><code><?= htmlspecialchars($u['matricula'] ?: '—') ?></code></td>
                 <td><strong><?= htmlspecialchars($u['nome_completo']) ?></strong></td>
-                <td class="muted"><?= htmlspecialchars($u['email']) ?></td>
-                <td><span class="badge-pill <?= $u['perfil']==='admin'?'enterprise':($u['perfil']==='gestor'?'pro':($u['perfil']==='rh'?'basic':'free')) ?>"><?= htmlspecialchars($u['perfil']) ?></span></td>
-                <td class="muted"><?= $u['ultimo_login'] ? date('d/m H:i', strtotime($u['ultimo_login'])) : 'nunca' ?></td>
-                <td><?= $u['ativo'] ? '<span class="badge-pill active">ativo</span>' : '<span class="badge-pill inactive">inativo</span>' ?></td>
+                <td class="sec"><?= htmlspecialchars($u['email']) ?></td>
+                <td><span class="tag<?= $u['perfil']==='admin' ? ' tag-aberta' : '' ?>"><?= htmlspecialchars($u['perfil']) ?></span></td>
+                <td class="t sec"><?= $u['ultimo_login'] ? date('d/m H:i', strtotime($u['ultimo_login'])) : 'nunca' ?></td>
+                <td><?= $u['ativo'] ? '<span class="tag tag-aprovada">Ativo</span>' : '<span class="tag tag-rejeitada">Inativo</span>' ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('filter', 28) ?>
+        <h3>Nenhum usuário com esses filtros</h3>
+        <p>Troque a empresa ou o perfil acima.</p>
+        <p style="margin-top:14px"><a href="usuarios.php" class="btn btn-secondary">Limpar filtros</a></p>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/_footer.php'; ?>

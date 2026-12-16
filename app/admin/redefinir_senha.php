@@ -31,63 +31,61 @@ if (!$user) {
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Redefinir senha · DOT-ON</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="robots" content="noindex">
+<title>Criar nova senha · DOT-ON</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%232457f5' stroke-width='4.5'/><circle cx='16' cy='16' r='5' fill='%2319b36b'/></svg>">
+<link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script>(function(){try{if(localStorage.getItem('dot-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<link rel="stylesheet" href="../assets/css/style.css">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;color:#0f172a;min-height:100vh;
-    display:flex;align-items:center;justify-content:center;padding:20px;-webkit-font-smoothing:antialiased;
-    background:radial-gradient(1100px 600px at 100% -10%,#dbeafe 0,transparent 55%),
-               radial-gradient(900px 500px at -10% 110%,#d1fae5 0,transparent 55%),#f8fafc}
-.card{background:#fff;border-radius:20px;padding:38px 36px;width:100%;max-width:440px;border:1px solid #e2e8f0;box-shadow:0 20px 50px rgba(15,23,42,.10)}
-.brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:22px}
-.brand .mark{display:flex;align-items:center;gap:10px;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin-bottom:10px}
-.brand h1{font-size:1.25rem;color:#0f172a}
-.brand p{color:#64748b;font-size:.88rem;margin-top:6px}
-.alert{display:flex;align-items:center;gap:9px;padding:11px 14px;border-radius:10px;font-size:.86rem;margin-bottom:16px}
-.alert.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
-.alert svg{flex-shrink:0}
-.field{margin-bottom:14px}
-.field label{display:block;font-size:.8rem;font-weight:600;color:#334155;margin-bottom:6px}
-.field input{width:100%;padding:11px 14px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:.95rem;outline:none;font-family:inherit}
-.field input:focus{border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.14)}
-.btn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:10px;border:none;background:#1d4ed8;color:#fff;font-size:.98rem;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(29,78,216,.28);transition:all .15s;font-family:inherit}
-.btn:hover{background:#1e40af}
-.links{margin-top:18px;text-align:center;font-size:.85rem}
-.links a{color:#1d4ed8;text-decoration:none;font-weight:500}
+/* telas de acesso: complementos locais de .login-page/.login-box */
+.login-page{padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+.auth-wrap{width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center}
+.login-box{max-width:none}
+.login-box input{min-height:46px;font-size:16px}
+.login-box .btn-block{min-height:48px;font-size:15px;margin-top:4px}
+.login-box .alert{margin:0 0 16px}
+.login-box .alert .ic{margin-top:1px}
+.login-box label small{display:block;font-weight:400;color:var(--muted);margin-top:6px;font-size:12.5px}
+.voltar{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:13.5px;color:var(--muted);min-height:44px}
+.voltar .ic{transform:scaleX(-1)}
+
 </style>
 </head>
-<body>
-<form class="card" method="post">
-<div class="brand">
-<div class="mark"><?= icon_logo(30) ?><span>DOT-ON</span></div>
-<h1>Crie sua nova senha</h1>
+<body class="login-page">
+<div class="auth-wrap">
+<main class="login-box">
+    <div class="logo-big"><?= icon_logo(30) ?><span>DOT-ON</span></div>
 <?php if ($user): ?>
-<p>Olá, <strong><?=htmlspecialchars($user['nome_completo'])?></strong></p>
-<?php endif; ?>
-</div>
-
-<?php if ($erro): ?><div class="alert err"><?= icon('alert', 18) ?><span><?=htmlspecialchars($erro)?></span></div><?php endif; ?>
-
-<?php if ($user): ?>
-<input type="hidden" name="token" value="<?=htmlspecialchars($token)?>">
-
-<div class="field">
-<label>Nova senha</label>
-<input type="password" name="nova_senha" required autofocus minlength="8" placeholder="Mínimo 8 caracteres">
-</div>
-
-<div class="field">
-<label>Confirme a senha</label>
-<input type="password" name="confirma_senha" required minlength="8">
-</div>
-
-<button class="btn" type="submit"><?= icon('check', 18) ?><span>Salvar nova senha</span></button>
+    <h2>Crie sua nova senha</h2>
+    <p class="sub">Olá, <strong><?= htmlspecialchars($user['nome_completo']) ?></strong>. Escolha uma senha com pelo menos 8 caracteres.</p>
 <?php else: ?>
-<div class="links"><a href="esqueci_senha.php">Solicitar novo link de redefinição</a></div>
+    <h2>Este link não vale mais</h2>
 <?php endif; ?>
 
-<div class="links" style="margin-top:24px;border-top:1px solid #e2e8f0;padding-top:14px"><a href="login.php">← Voltar ao login</a></div>
-</form>
+    <?php if ($erro): ?><div class="alert alert-erro" role="alert"><?= icon('alert', 18) ?><span><?= htmlspecialchars($erro) ?></span></div><?php endif; ?>
+
+<?php if ($user): ?>
+    <form method="post">
+        <input type="hidden" name="token" value="<?= htmlspecialchars($token) ?>">
+        <input type="text" name="username" value="<?= htmlspecialchars($user['email'] ?? '') ?>" autocomplete="username" hidden aria-hidden="true" tabindex="-1">
+        <label for="nova">Nova senha
+            <input type="password" id="nova" name="nova_senha" required autofocus minlength="8" autocomplete="new-password" aria-describedby="nova-dica">
+            <small id="nova-dica">Mínimo de 8 caracteres.</small>
+        </label>
+        <label for="conf">Repita a nova senha
+            <input type="password" id="conf" name="confirma_senha" required minlength="8" autocomplete="new-password">
+        </label>
+        <button class="btn btn-primary btn-block" type="submit"><?= icon('check', 18) ?><span>Salvar nova senha</span></button>
+    </form>
+<?php else: ?>
+    <p class="sub">Os links de redefinição valem por 1 hora e só podem ser usados uma vez.</p>
+    <a class="btn btn-primary btn-block" href="esqueci_senha.php"><?= icon('mail', 17) ?>Pedir um novo link</a>
+<?php endif; ?>
+</main>
+<a class="voltar" href="login.php"><?= icon('arrow-right', 15) ?>Voltar para o login</a>
+</div>
 </body>
 </html>

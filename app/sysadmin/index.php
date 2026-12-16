@@ -1,6 +1,10 @@
 <?php
 $pagina = 'dashboard';
-$titulo = 'Dashboard SuperAdmin';
+$titulo = 'Visão geral';
+$subtitulo = 'Saúde da base de clientes do DOT-ON: empresas, usuários e batidas em todas as contas.';
+$acoes_topo = '<div class="page-acoes">'
+    . '<a href="../signup.php" target="_blank" rel="noopener" class="btn btn-secondary">Abrir cadastro público</a>'
+    . '<a href="empresas.php" class="btn btn-primary">Ver empresas</a></div>';
 require_once __DIR__ . '/_layout.php';
 
 $pdo = db();
@@ -26,95 +30,105 @@ $ultimas = $pdo->query("SELECT id, cnpj, nome_fantasia, razao_social, plano, ati
     FROM dot_empresas ORDER BY id DESC LIMIT 10")->fetchAll();
 ?>
 
-<h1>📊 Dashboard SyscomAI</h1>
-
 <div class="cards">
-    <div class="card success">
-        <div class="label">🏢 Empresas Totais</div>
-        <div class="value"><?= $total_empresas ?></div>
+    <div class="card">
+        <div class="card-ic"><?= icon('empresa', 16) ?><span class="lbl">Empresas</span></div>
+        <div class="num"><?= $total_empresas ?></div>
         <div class="sub"><?= $empresas_ativas ?> ativas · <?= $empresas_pagas ?> pagantes</div>
     </div>
-    <div class="card warning">
-        <div class="label">⏰ Em Trial</div>
-        <div class="value"><?= $empresas_trial ?></div>
-        <div class="sub">trial ativo (30 dias)</div>
+    <div class="card">
+        <div class="card-ic"><?= icon('clock', 16) ?><span class="lbl">Em teste grátis</span></div>
+        <div class="num"><?= $empresas_trial ?></div>
+        <div class="sub">com teste ainda válido</div>
     </div>
-    <div class="card info">
-        <div class="label">👥 Usuários Totais</div>
-        <div class="value"><?= $total_usuarios ?></div>
-        <div class="sub"><?= $total_funcionarios ?> funcionários · <?= $usuarios_hoje ?> ativos hoje</div>
+    <div class="card">
+        <div class="card-ic"><?= icon('funcionarios', 16) ?><span class="lbl">Usuários</span></div>
+        <div class="num"><?= $total_usuarios ?></div>
+        <div class="sub"><?= $total_funcionarios ?> funcionários · <?= $usuarios_hoje ?> entraram hoje</div>
     </div>
-    <div class="card danger">
-        <div class="label">⏱️ Batidas Hoje</div>
-        <div class="value"><?= $batidas_hoje ?></div>
-        <div class="sub"><?= $batidas_total ?> totais · <?= $sessoes_abertas ?> sessões abertas agora</div>
+    <div class="card">
+        <div class="card-ic"><?= icon('batidas', 16) ?><span class="lbl">Batidas hoje</span></div>
+        <div class="num"><?= $batidas_hoje ?></div>
+        <div class="sub"><?= $batidas_total ?> no total · <?= $sessoes_abertas ?> expedientes abertos agora</div>
     </div>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">🆕 Últimas Empresas Cadastradas</h2>
-    <table>
+    <div class="panel-head">
+        <h2><?= icon('empresa', 18) ?>Últimas empresas cadastradas</h2>
+        <a href="empresas.php" class="btn btn-ghost btn-sm">Ver todas<?= icon('arrow-right', 15) ?></a>
+    </div>
+    <?php if ($ultimas): ?>
+    <div class="tbl-wrap">
+    <table class="tbl">
         <thead>
             <tr>
                 <th>#</th>
                 <th>Empresa</th>
                 <th>CNPJ</th>
                 <th>Plano</th>
-                <th>Funcs</th>
-                <th>Trial</th>
+                <th>Funcionários</th>
+                <th>Teste grátis</th>
                 <th>Status</th>
                 <th>Cadastro</th>
-                <th>Ações</th>
+                <th><span class="sr-only">Ações</span></th>
             </tr>
         </thead>
         <tbody>
         <?php foreach ($ultimas as $e): ?>
             <tr>
-                <td>#<?= $e['id'] ?></td>
+                <td class="t sec">#<?= $e['id'] ?></td>
                 <td><strong><?= htmlspecialchars($e['nome_fantasia'] ?: $e['razao_social']) ?></strong></td>
-                <td class="muted"><?= htmlspecialchars($e['cnpj']) ?></td>
-                <td><span class="badge-pill <?= htmlspecialchars($e['plano']) ?>"><?= htmlspecialchars($e['plano']) ?></span></td>
-                <td><?= $e['qtd_funcs'] ?></td>
-                <td class="muted">
+                <td class="t sec"><?= htmlspecialchars($e['cnpj']) ?></td>
+                <td><span class="tag"><?= htmlspecialchars($e['plano']) ?></span></td>
+                <td class="t"><?= $e['qtd_funcs'] ?></td>
+                <td>
                     <?php if ($e['trial_expira']): ?>
                         <?php
                         $dias = (strtotime($e['trial_expira']) - time()) / 86400;
                         if ($dias < 0): ?>
-                            <span style="color:#ef4444;">expirado</span>
+                            <span class="tag tag-rejeitada">Expirado</span>
                         <?php elseif ($dias < 7): ?>
-                            <span style="color:#f59e0b;"><?= ceil($dias) ?>d restantes</span>
+                            <span class="tag tag-pendente"><?= ceil($dias) ?> dia(s)</span>
                         <?php else: ?>
-                            <?= date('d/m/Y', strtotime($e['trial_expira'])) ?>
+                            <span class="t sec">até <?= date('d/m/Y', strtotime($e['trial_expira'])) ?></span>
                         <?php endif; ?>
                     <?php else: ?>
-                        —
+                        <span class="sec">—</span>
                     <?php endif; ?>
                 </td>
                 <td>
                     <?php if ($e['ativo']): ?>
-                        <span class="badge-pill active">ativa</span>
+                        <span class="tag tag-aprovada">Ativa</span>
                     <?php else: ?>
-                        <span class="badge-pill inactive">inativa</span>
+                        <span class="tag tag-rejeitada">Inativa</span>
                     <?php endif; ?>
                 </td>
-                <td class="muted"><?= date('d/m/Y H:i', strtotime($e['criado_em'])) ?></td>
-                <td><a href="empresas.php?id=<?= $e['id'] ?>" class="btn btn-sm btn-outline">Ver</a></td>
+                <td class="t sec"><?= date('d/m/Y H:i', strtotime($e['criado_em'])) ?></td>
+                <td class="acoes"><a href="empresas.php?id=<?= $e['id'] ?>" class="btn btn-secondary btn-sm">Detalhes</a></td>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$ultimas): ?>
-            <tr><td colspan="9" style="text-align:center; padding:30px; color:#64748b;">Nenhuma empresa cadastrada ainda. <a href="../signup.php" style="color:#3b82f6;">Criar primeira empresa →</a></td></tr>
-        <?php endif; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('empresa', 28) ?>
+        <h3>Nenhuma empresa cadastrada ainda</h3>
+        <p>As empresas aparecem aqui assim que alguém conclui o cadastro na página pública.</p>
+        <p style="margin-top:14px"><a href="../signup.php" target="_blank" rel="noopener" class="btn btn-primary">Abrir cadastro público</a></p>
+    </div>
+    <?php endif; ?>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">🚀 Ações Rápidas</h2>
-    <a href="empresas.php" class="btn">📋 Listar todas empresas</a>
-    <a href="metricas.php" class="btn btn-outline">📈 Métricas detalhadas</a>
-    <a href="instaladores.php" class="btn btn-outline">📦 Gerar instaladores</a>
-    <a href="auditoria.php" class="btn btn-outline">🔍 Log de auditoria</a>
-    <a href="../signup.php" target="_blank" class="btn btn-outline">+ Novo cadastro (página pública)</a>
+    <h2><?= icon('arrow-right', 18) ?>Atalhos</h2>
+    <div class="row-acoes">
+        <a href="metricas.php" class="btn btn-secondary"><?= icon('relatorios', 16) ?>Métricas detalhadas</a>
+        <a href="instaladores.php" class="btn btn-secondary"><?= icon('downloads', 16) ?>Instaladores</a>
+        <a href="faturamento.php" class="btn btn-secondary"><?= icon('wallet', 16) ?>Faturamento</a>
+        <a href="auditoria.php" class="btn btn-secondary"><?= icon('auditoria', 16) ?>Log de auditoria</a>
+    </div>
 </div>
 
 <?php require_once __DIR__ . '/_footer.php'; ?>

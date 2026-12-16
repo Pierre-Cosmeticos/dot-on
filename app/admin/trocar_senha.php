@@ -41,74 +41,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="robots" content="noindex">
 <title>Trocar senha · DOT-ON</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%232457f5' stroke-width='4.5'/><circle cx='16' cy='16' r='5' fill='%2319b36b'/></svg>">
+<link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script>(function(){try{if(localStorage.getItem('dot-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<link rel="stylesheet" href="../assets/css/style.css">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;color:#0f172a;min-height:100vh;
-    display:flex;align-items:center;justify-content:center;padding:20px;-webkit-font-smoothing:antialiased;
-    background:radial-gradient(1100px 600px at 100% -10%,#dbeafe 0,transparent 55%),
-               radial-gradient(900px 500px at -10% 110%,#d1fae5 0,transparent 55%),#f8fafc}
-.card{background:#fff;border-radius:20px;padding:38px 36px;width:100%;max-width:470px;border:1px solid #e2e8f0;box-shadow:0 20px 50px rgba(15,23,42,.10)}
-.brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:22px}
-.brand .mark{display:flex;align-items:center;gap:10px;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin-bottom:10px}
-.brand h1{font-size:1.25rem;color:#0f172a;margin-bottom:6px}
-.brand p{color:#64748b;font-size:.88rem}
-.alert{display:flex;align-items:center;gap:9px;padding:11px 14px;border-radius:10px;font-size:.86rem;margin-bottom:16px}
-.alert.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
-.alert.info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:.84rem}
-.alert svg{flex-shrink:0}
-.field{margin-bottom:14px}
-.field label{display:block;font-size:.8rem;font-weight:600;color:#334155;margin-bottom:6px}
-.field input{width:100%;padding:11px 14px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:.95rem;outline:none;font-family:inherit}
-.field input:focus{border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.14)}
-.requirements{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:.82rem;color:#475569}
-.requirements li{margin:3px 0;list-style:none;padding-left:24px;position:relative}
-.requirements li::before{content:'○';position:absolute;left:8px;color:#94a3b8}
-.requirements li.ok{color:#059669}
-.requirements li.ok::before{content:'✓'}
-.btn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:10px;border:none;background:#1d4ed8;color:#fff;font-size:.98rem;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(29,78,216,.28);margin-top:6px;transition:all .15s;font-family:inherit}
-.btn:hover{background:#1e40af}
+/* telas de acesso: complementos locais de .login-page/.login-box */
+.login-page{padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+.auth-wrap{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center}
+.login-box{max-width:none}
+.login-box input{min-height:46px;font-size:16px}
+.login-box .btn-block{min-height:48px;font-size:15px;margin-top:4px}
+.login-box .alert{margin:0 0 16px}
+.login-box .alert .ic{margin-top:1px}
+.login-box label small{display:block;font-weight:400;color:var(--muted);margin-top:6px;font-size:12.5px}
+.voltar{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:13.5px;color:var(--muted);min-height:44px}
+.voltar .ic{transform:scaleX(-1)}
+.requisitos{list-style:none;margin:-4px 0 16px;display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.requisitos li{display:flex;align-items:center;gap:8px;transition:color .15s}
+.requisitos li::before{content:"";width:14px;height:14px;border-radius:50%;border:1.5px solid var(--border-strong);flex-shrink:0;box-sizing:border-box;transition:background-color .15s,border-color .15s}
+.requisitos li.ok{color:var(--success)}
+.requisitos li.ok::before{background:var(--success);border-color:var(--success);box-shadow:inset 0 0 0 3px var(--card)}
 </style>
 </head>
-<body>
-<form class="card" method="post" id="form">
-<?= csrf_field() ?>
-<div class="brand">
-<div class="mark"><?= icon_logo(30) ?><span>DOT-ON</span></div>
-<h1>Defina sua nova senha</h1>
-<p>Como é seu primeiro acesso, você precisa criar uma senha pessoal.</p>
+<?php $primeiro_acesso = !empty($user['precisa_trocar_senha']); ?>
+<body class="login-page">
+<div class="auth-wrap">
+<main class="login-box">
+    <div class="logo-big"><?= icon_logo(30) ?><span>DOT-ON</span></div>
+<?php if ($primeiro_acesso): ?>
+    <h2>Crie sua senha pessoal</h2>
+    <p class="sub">Olá, <strong><?= htmlspecialchars($user['nome_completo']) ?></strong>. Este é o seu primeiro acesso: troque a senha temporária que chegou por e-mail por uma só sua.</p>
+<?php else: ?>
+    <h2>Trocar senha</h2>
+    <p class="sub">Confirme a senha atual e escolha uma nova.</p>
+<?php endif; ?>
+
+    <?php if ($erro): ?><div class="alert alert-erro" role="alert"><?= icon('alert', 18) ?><span><?= htmlspecialchars($erro) ?></span></div><?php endif; ?>
+
+    <form method="post" id="form">
+        <?= csrf_field() ?>
+        <input type="text" name="username" value="<?= htmlspecialchars($user['email'] ?? '') ?>" autocomplete="username" hidden aria-hidden="true" tabindex="-1">
+        <label for="atual"><?= $primeiro_acesso ? 'Senha temporária (a do e-mail)' : 'Senha atual' ?>
+            <input type="password" id="atual" name="senha_atual" required autofocus autocomplete="current-password">
+        </label>
+        <label for="nova">Nova senha
+            <input type="password" name="nova_senha" id="nova" required minlength="8" autocomplete="new-password" aria-describedby="requisitos">
+        </label>
+        <ul class="requisitos" id="requisitos" aria-live="polite">
+            <li id="r_len">Pelo menos 8 caracteres</li>
+            <li id="r_num">Pelo menos 1 número</li>
+            <li id="r_letra">Pelo menos 1 letra</li>
+        </ul>
+        <label for="conf">Repita a nova senha
+            <input type="password" name="confirma_senha" id="conf" required minlength="8" autocomplete="new-password">
+        </label>
+        <button class="btn btn-primary btn-block" type="submit"><?= icon('check', 18) ?><span>Salvar nova senha</span></button>
+    </form>
+</main>
+<?php if (!$primeiro_acesso): ?>
+<a class="voltar" href="<?= htmlspecialchars(destino_pos_login($user)) ?>"><?= icon('arrow-right', 15) ?>Voltar sem trocar</a>
+<?php else: ?>
+<a class="voltar" href="logout.php"><?= icon('arrow-right', 15) ?>Sair</a>
+<?php endif; ?>
 </div>
-
-<?php if ($erro): ?><div class="alert err"><?= icon('alert', 18) ?><span><?=htmlspecialchars($erro)?></span></div><?php endif; ?>
-
-<div class="alert info"><?= icon('certificado', 18) ?><span>Olá <strong><?=htmlspecialchars($user['nome_completo'])?></strong>. Por segurança, é necessário alterar a senha temporária recebida por e-mail.</span></div>
-
-<div class="field">
-<label>Senha atual (a que veio no e-mail)</label>
-<input type="password" name="senha_atual" required autofocus>
-</div>
-
-<div class="field">
-<label>Nova senha</label>
-<input type="password" name="nova_senha" id="nova" required minlength="8">
-</div>
-
-<div class="requirements">
-<ul style="padding-left:0">
-<li id="r_len">Mínimo 8 caracteres</li>
-<li id="r_num">Pelo menos 1 número</li>
-<li id="r_letra">Pelo menos 1 letra</li>
-</ul>
-</div>
-
-<div class="field">
-<label>Confirme a nova senha</label>
-<input type="password" name="confirma_senha" id="conf" required minlength="8">
-</div>
-
-<button class="btn" type="submit"><?= icon('check', 18) ?><span>Salvar nova senha</span></button>
-</form>
 
 <script>
 const nova = document.getElementById('nova');

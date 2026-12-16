@@ -1,11 +1,12 @@
 <?php
 $titulo = 'Assinatura'; $pagina = 'assinatura';
+$subtitulo = 'Seu plano do DOT-ON, a próxima cobrança e o histórico de pagamentos.';
 require __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/billing.php';
 
 // Só admin/rh mexem em cobrança
 if (!in_array($user['perfil'] ?? '', ['admin','rh'], true)) {
-    echo '<div class="panel"><p>Apenas administradores podem gerenciar a assinatura.</p></div></main></body></html>';
+    echo '<div class="alert alert-erro">Só o administrador ou o RH podem gerenciar a assinatura. Peça a um deles para ver cobranças e pagamentos.</div></main></body></html>';
     exit;
 }
 
@@ -99,42 +100,68 @@ if ($status === 'trial' && !empty($emp['trial_expira'])) {
     $dias_trial = max(0, billing_dias_entre($hoje, substr($emp['trial_expira'], 0, 10)));
 }
 
+// Rótulo e classe visual (.tag-*) de cada status da assinatura.
 $labels = [
-    'trial'    => ['Período de teste', '#f59e0b'],
-    'active'   => ['Assinatura ativa', '#10b981'],
-    'overdue'  => ['Pagamento em atraso', '#ef4444'],
-    'pending'  => ['Aguardando pagamento', '#f59e0b'],
-    'canceled' => ['Cancelada', '#64748b'],
+    'trial'    => ['Período de teste', 'tag-pendente'],
+    'active'   => ['Assinatura ativa', 'tag-aprovada'],
+    'overdue'  => ['Pagamento em atraso', 'tag-rejeitada'],
+    'pending'  => ['Aguardando pagamento', 'tag-pendente'],
+    'canceled' => ['Cancelada', 'tag-encerrada'],
 ];
-[$statusLabel, $statusCor] = $labels[$status] ?? ['—', '#64748b'];
+[$statusLabel, $statusCor] = $labels[$status] ?? ['—', 'tag-encerrada'];
 $pago_ate = ($assinatura && billing_assinatura_do_ambiente($assinatura)) ? ($assinatura['pago_ate'] ?? null) : null;
 ?>
-<?php if ($msg): ?><div class="alert <?= $msg_tipo==='success'?'success':'error' ?>" style="padding:12px 16px;border-radius:8px;margin-bottom:16px;background:<?= $msg_tipo==='success'?'#dcfce7':'#fee2e2' ?>;color:<?= $msg_tipo==='success'?'#166534':'#991b1b' ?>;"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
+<style>
+.ass-resumo{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:flex-start}
+.ass-resumo .rot{font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.ass-resumo .val{font-family:var(--font-mono);font-size:22px;font-weight:500;color:var(--heading);letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2}
+.ass-resumo .tag{font-size:13px;padding:4px 10px;text-transform:none}
+.ass-resumo .det{font-size:13px;color:var(--muted);margin-top:8px;max-width:42ch}
+.fatura{border-color:color-mix(in srgb,var(--warn-fill) 45%,var(--border));background:color-mix(in srgb,var(--warn-soft) 45%,var(--card))}
+.fatura.vencida{border-color:color-mix(in srgb,var(--danger) 40%,var(--border));background:color-mix(in srgb,var(--danger-soft) 45%,var(--card))}
+.fatura .venc{color:var(--text)}
+.fatura .venc strong{font-family:var(--font-mono);font-weight:600}
+.ass-botoes{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.ass-botoes form{margin:0}
+.ass-nota{font-size:13px;color:var(--muted);margin-top:10px;max-width:70ch}
+.plano-preco{display:flex;align-items:baseline;gap:8px;margin:4px 0 16px;flex-wrap:wrap}
+.plano-preco .valor{font-family:var(--font-mono);font-size:36px;font-weight:500;color:var(--heading);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.plano-preco .per{color:var(--muted)}
+.plano-itens{list-style:none;display:grid;gap:8px;margin-bottom:18px;font-size:14.5px}
+.plano-itens li{display:flex;gap:10px;align-items:flex-start}
+.plano-itens .ic{color:var(--success);margin-top:2px}
+.ass-form{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--border)}
+.ass-form .field{margin:0;flex:1 1 260px;max-width:420px;min-width:0}
+.ass-form select{width:100%;min-width:0}
+.plano-rodape{padding-top:16px;border-top:1px solid var(--border)}
+.tbl td.dir{text-align:right}
+</style>
+<?php if ($msg): ?><div class="alert <?= $msg_tipo==='success' ? 'alert-ok' : 'alert-erro' ?>"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
 
 <div class="panel">
-    <h2><?= icon('config', 18) ?>Sua assinatura</h2>
-    <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;margin-top:8px;">
+    <h2><?= icon('wallet', 18) ?>Sua assinatura</h2>
+    <div class="ass-resumo">
         <div>
-            <div style="font-size:13px;color:#6b7280;">Status</div>
-            <div style="font-size:20px;font-weight:700;color:<?= $statusCor ?>;">● <?= $statusLabel ?></div>
+            <div class="rot">Status</div>
+            <span class="tag <?= $statusCor ?>"><?= $statusLabel ?></span>
             <?php if ($dias_trial !== null): ?>
-                <div style="font-size:13px;color:#6b7280;margin-top:4px;"><?= $dias_trial ?> dia(s) restante(s) de teste grátis</div>
+                <div class="det"><span class="mono"><?= $dias_trial ?></span> dia(s) restante(s) de teste grátis</div>
             <?php endif; ?>
             <?php if (in_array($status, ['pending','overdue'], true) && $situacao['dias_ate_bloqueio'] !== null && $situacao['liberado']
                       && $viva && !empty($assinatura['proximo_vencimento']) && $assinatura['proximo_vencimento'] <= $hoje): ?>
-                <div style="font-size:13px;color:#6b7280;margin-top:4px;">Acesso garantido por mais <?= (int)$situacao['dias_ate_bloqueio'] ?> dia(s) enquanto o pagamento não compensa</div>
+                <div class="det">Acesso garantido por mais <span class="mono"><?= (int)$situacao['dias_ate_bloqueio'] ?></span> dia(s) enquanto o pagamento não compensa</div>
             <?php endif; ?>
         </div>
         <?php if ($viva && $assinatura['proximo_vencimento']): ?>
         <div>
-            <div style="font-size:13px;color:#6b7280;"><?= $status === 'overdue' ? 'Venceu em' : 'Próximo vencimento' ?></div>
-            <div style="font-size:20px;font-weight:700;"><?= $fmt($assinatura['proximo_vencimento']) ?></div>
+            <div class="rot"><?= $status === 'overdue' ? 'Venceu em' : 'Próximo vencimento' ?></div>
+            <div class="val"><?= $fmt($assinatura['proximo_vencimento']) ?></div>
         </div>
         <?php endif; ?>
         <?php if ($pago_ate && $pago_ate >= $hoje && !($viva && $pago_ate === ($assinatura['proximo_vencimento'] ?? null))): ?>
         <div>
-            <div style="font-size:13px;color:#6b7280;">Pago até</div>
-            <div style="font-size:20px;font-weight:700;"><?= $fmt($pago_ate) ?></div>
+            <div class="rot">Pago até</div>
+            <div class="val"><?= $fmt($pago_ate) ?></div>
         </div>
         <?php endif; ?>
     </div>
@@ -147,114 +174,127 @@ $destacar_fatura = $em_aberto && $viva
     && ($status !== 'active' || ($em_aberto['vencimento'] && $em_aberto['vencimento'] <= billing_data_mais_dias($hoje, 7)));
 ?>
 <?php if ($destacar_fatura): ?>
-<div class="panel" style="border-left:4px solid <?= $em_aberto['status']==='OVERDUE' ? '#ef4444' : '#f59e0b' ?>;">
-    <h2><?= icon('config', 18) ?>Fatura em aberto — <?= $brl($em_aberto['valor']) ?></h2>
-    <p>Vencimento: <strong><?= $fmt($em_aberto['vencimento']) ?></strong></p>
-    <p style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+<div class="panel fatura <?= $em_aberto['status']==='OVERDUE' ? 'vencida' : '' ?>">
+    <h2><?= icon($em_aberto['status']==='OVERDUE' ? 'alert' : 'clock', 18) ?>Fatura em aberto: <span class="mono"><?= $brl($em_aberto['valor']) ?></span></h2>
+    <p class="venc"><?= $em_aberto['status']==='OVERDUE' ? 'Venceu em' : 'Vence em' ?> <strong><?= $fmt($em_aberto['vencimento']) ?></strong></p>
+    <div class="ass-botoes">
         <?php if ($em_aberto['url_fatura']): ?>
-            <a href="<?= htmlspecialchars($em_aberto['url_fatura']) ?>" target="_blank" rel="noopener" class="btn btn-primary">💳 Pagar agora (Pix / Boleto / Cartão)</a>
+            <a href="<?= htmlspecialchars($em_aberto['url_fatura']) ?>" target="_blank" rel="noopener" class="btn btn-primary"><?= icon('wallet', 16) ?>Pagar agora (Pix, boleto ou cartão)</a>
         <?php endif; ?>
         <?php if ($em_aberto['url_boleto']): ?>
-            <a href="<?= htmlspecialchars($em_aberto['url_boleto']) ?>" target="_blank" rel="noopener" class="btn btn-outline">📄 Boleto</a>
+            <a href="<?= htmlspecialchars($em_aberto['url_boleto']) ?>" target="_blank" rel="noopener" class="btn btn-secondary"><?= icon('print', 16) ?>Abrir boleto</a>
         <?php endif; ?>
-    </p>
-    <form method="post" style="margin-top:10px;">
-        <?= csrf_field() ?>
-        <input type="hidden" name="acao" value="atualizar">
-        <button class="btn btn-outline" type="submit">🔄 Já paguei — atualizar status</button>
-        <span class="muted" style="font-size:12px;color:#6b7280;margin-left:6px;">Pix e cartão confirmam na hora; boleto leva até 3 dias úteis.</span>
-    </form>
+        <form method="post">
+            <?= csrf_field() ?>
+            <input type="hidden" name="acao" value="atualizar">
+            <button class="btn btn-ghost" type="submit"><?= icon('check', 16) ?>Já paguei: atualizar status</button>
+        </form>
+    </div>
+    <p class="ass-nota">Pix e cartão confirmam na hora; boleto leva até 3 dias úteis.</p>
 </div>
 <?php elseif ($viva && !$em_aberto && $status !== 'active'): /* cobrança ainda não sincronizada */ ?>
 <div class="panel">
-    <p>Sua assinatura foi criada e a cobrança está sendo gerada pelo Asaas.</p>
-    <form method="post" style="margin-top:10px;">
+    <h2><?= icon('clock', 18) ?>Gerando sua cobrança</h2>
+    <p>Sua assinatura foi criada e o Asaas está gerando a cobrança. Isso costuma levar poucos instantes.</p>
+    <form method="post" class="ass-botoes">
         <?= csrf_field() ?>
         <input type="hidden" name="acao" value="atualizar">
-        <button class="btn btn-outline" type="submit">🔄 Atualizar</button>
+        <button class="btn btn-secondary" type="submit"><?= icon('batidas', 16) ?>Atualizar status</button>
     </form>
 </div>
 <?php endif; ?>
 
 <div class="panel">
-    <h2><?= icon('config', 18) ?>Plano <?= htmlspecialchars($cfg['plano_nome']) ?></h2>
-    <div style="display:flex;align-items:baseline;gap:6px;margin:8px 0 16px;">
-        <span style="font-size:38px;font-weight:800;"><?= $brl($valor) ?></span>
-        <span style="color:#6b7280;">/mês · valor único, sem surpresa</span>
+    <h2><?= icon('layout', 18) ?>Plano <?= htmlspecialchars($cfg['plano_nome']) ?></h2>
+    <div class="plano-preco">
+        <span class="valor"><?= $brl($valor) ?></span>
+        <span class="per">por mês · valor único, sem cobrança por funcionário</span>
     </div>
-    <ul style="line-height:2;color:#374151;margin-left:20px;">
-        <li>✓ Funcionários ilimitados</li>
-        <li>✓ Registro de ponto pelo Agente Windows + navegador (com geolocalização)</li>
-        <li>✓ Comprovante de Registro de Ponto (CRP) por e-mail em toda batida</li>
-        <li>✓ Banco de horas, horas extras, faltas e abonos</li>
-        <li>✓ Espelho de ponto, AFD e AEJ para a fiscalização</li>
-        <li>✓ Certificado ICP-Brasil (A1) e assinatura dos arquivos</li>
-        <li>✓ Painel do gestor completo + auditoria fiscal</li>
+    <ul class="plano-itens">
+        <li><?= icon('check', 16) ?>Funcionários ilimitados</li>
+        <li><?= icon('check', 16) ?>Registro de ponto pelo Agente Windows + navegador (com geolocalização)</li>
+        <li><?= icon('check', 16) ?>Comprovante de Registro de Ponto (CRP) por e-mail em toda batida</li>
+        <li><?= icon('check', 16) ?>Banco de horas, horas extras, faltas e abonos</li>
+        <li><?= icon('check', 16) ?>Espelho de ponto, AFD e AEJ para a fiscalização</li>
+        <li><?= icon('check', 16) ?>Certificado ICP-Brasil (A1) e assinatura dos arquivos</li>
+        <li><?= icon('check', 16) ?>Painel do gestor completo + auditoria fiscal</li>
     </ul>
 
     <?php if ($viva): ?>
+        <div class="plano-rodape">
         <?php if ($status === 'active'): ?>
-            <div class="alert" style="background:#dcfce7;color:#166534;padding:12px 16px;border-radius:8px;">Sua assinatura está ativa. Obrigado! 💚</div>
+            <div class="alert alert-ok"><?= icon('check', 17) ?><span>Sua assinatura está ativa. Obrigado por usar o DOT-ON!</span></div>
         <?php endif; ?>
-        <form method="post" onsubmit="return confirm('Cancelar a assinatura? Nenhuma nova cobrança será gerada e você mantém o acesso até o fim do período já pago.');" style="margin-top:12px;">
+        <form method="post" onsubmit="return confirm('Cancelar a assinatura? Nenhuma nova cobrança será gerada e você mantém o acesso até o fim do período já pago.');">
             <?= csrf_field() ?>
             <input type="hidden" name="acao" value="cancelar">
-            <button class="btn btn-outline" type="submit">Cancelar assinatura</button>
+            <button class="btn btn-ghost" type="submit"><?= icon('x', 16) ?>Cancelar assinatura</button>
         </form>
+        <p class="ass-nota">Ao cancelar, nenhuma nova cobrança é gerada e você mantém o acesso até o fim do período já pago.</p>
+        </div>
     <?php else: ?>
         <?php
             $primeiro = billing_primeiro_vencimento($emp, billing_assinatura_do_ambiente($assinatura) ? $assinatura : null);
         ?>
-        <form method="post" style="margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <form method="post" class="ass-form">
             <?= csrf_field() ?>
             <input type="hidden" name="acao" value="assinar">
-            <label>Forma de pagamento:
+            <label class="field">Forma de pagamento
                 <select name="forma">
-                    <option value="UNDEFINED">Deixar o cliente escolher (Pix, Boleto ou Cartão)</option>
+                    <option value="UNDEFINED">Escolher na hora de pagar (Pix, boleto ou cartão)</option>
                     <option value="PIX">Pix</option>
                     <option value="BOLETO">Boleto</option>
                     <option value="CREDIT_CARD">Cartão de crédito</option>
                 </select>
             </label>
-            <button class="btn btn-primary" type="submit"><?= $status === 'canceled' ? '🔁 Assinar novamente' : '🚀 Assinar agora' ?> — <?= $brl($valor) ?>/mês</button>
+            <button class="btn btn-primary" type="submit"><span><?= $status === 'canceled' ? 'Assinar novamente' : 'Assinar agora' ?> · <span class="mono"><?= $brl($valor) ?></span>/mês</span></button>
         </form>
-        <p class="muted" style="margin-top:8px;color:#6b7280;font-size:13px;">
+        <p class="ass-nota">
             <?php if ($primeiro > $hoje): ?>
-                A primeira cobrança vence em <strong><?= $fmt($primeiro) ?></strong><?= $status === 'trial' ? ' (fim do seu teste grátis — você não perde nenhum dia)' : ' (fim do período já pago)' ?>.
+                A primeira cobrança vence em <strong><?= $fmt($primeiro) ?></strong><?= $status === 'trial' ? ' (fim do seu teste grátis: você não perde nenhum dia)' : ' (fim do período já pago)' ?>.
             <?php else: ?>
                 A primeira cobrança vence hoje.
             <?php endif; ?>
         </p>
         <?php if (!billing_configurado()): ?>
-            <p class="muted" style="margin-top:8px;color:#6b7280;font-size:13px;">O pagamento online está sendo ativado. Se precisar, fale com o suporte.</p>
+            <p class="ass-nota">O pagamento online está sendo ativado. Se precisar, fale com o suporte.</p>
         <?php endif; ?>
     <?php endif; ?>
 </div>
 
 <div class="panel">
     <h2><?= icon('relatorios', 18) ?>Histórico de pagamentos</h2>
+    <?php
+    $formas  = ['UNDEFINED'=>'A escolher','PIX'=>'Pix','BOLETO'=>'Boleto','CREDIT_CARD'=>'Cartão'];
+    $rotulos = ['PENDING'=>'Em aberto','OVERDUE'=>'Vencida','CONFIRMED'=>'Paga','RECEIVED'=>'Paga','RECEIVED_IN_CASH'=>'Paga',
+                'REFUNDED'=>'Estornada','CHARGEBACK_REQUESTED'=>'Contestada','AWAITING_RISK_ANALYSIS'=>'Em análise'];
+    if ($pagamentos): ?>
+    <div class="tbl-wrap">
     <table class="tbl">
         <thead><tr><th>Vencimento</th><th>Valor</th><th>Forma</th><th>Status</th><th>Pago em</th><th></th></tr></thead>
         <tbody>
         <?php
-        $formas  = ['UNDEFINED'=>'A escolher','PIX'=>'Pix','BOLETO'=>'Boleto','CREDIT_CARD'=>'Cartão'];
-        $rotulos = ['PENDING'=>'Em aberto','OVERDUE'=>'Vencida','CONFIRMED'=>'Paga','RECEIVED'=>'Paga','RECEIVED_IN_CASH'=>'Paga',
-                    'REFUNDED'=>'Estornada','CHARGEBACK_REQUESTED'=>'Contestada','AWAITING_RISK_ANALYSIS'=>'Em análise'];
         foreach ($pagamentos as $p):
-            $pago = in_array($p['status'], BILLING_PAGOS, true); ?>
+            $pago = in_array($p['status'], BILLING_PAGOS, true);
+            $tag_st = $pago ? 'tag-aprovada' : ($p['status']==='OVERDUE' ? 'tag-rejeitada' : ($p['status']==='PENDING' ? 'tag-pendente' : 'tag-encerrada')); ?>
             <tr>
-                <td><?= $fmt($p['vencimento']) ?></td>
-                <td><?= $brl($p['valor']) ?></td>
+                <td class="t"><?= $fmt($p['vencimento']) ?></td>
+                <td class="t"><?= $brl($p['valor']) ?></td>
                 <td><?= htmlspecialchars($formas[$p['forma']] ?? ($p['forma'] ?: '—')) ?></td>
-                <td style="color:<?= $pago ? '#10b981' : ($p['status']==='OVERDUE' ? '#ef4444' : '#6b7280') ?>;font-weight:600;"><?= htmlspecialchars($rotulos[$p['status']] ?? $p['status']) ?></td>
-                <td><?= $fmt($p['pago_em']) ?></td>
-                <td><?php if ($p['url_fatura'] && $pagavel($p)): ?><a href="<?= htmlspecialchars($p['url_fatura']) ?>" target="_blank" rel="noopener">pagar</a><?php endif; ?></td>
+                <td><span class="tag <?= $tag_st ?>"><?= htmlspecialchars($rotulos[$p['status']] ?? $p['status']) ?></span></td>
+                <td class="t"><?= $fmt($p['pago_em']) ?></td>
+                <td class="dir"><?php if ($p['url_fatura'] && $pagavel($p)): ?><a href="<?= htmlspecialchars($p['url_fatura']) ?>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Pagar</a><?php endif; ?></td>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$pagamentos): ?>
-            <tr><td colspan="6" style="text-align:center;padding:24px;color:#9ca3af;">Nenhuma cobrança gerada ainda.</td></tr>
-        <?php endif; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('wallet', 28) ?>
+        <h3>Nenhuma cobrança ainda</h3>
+        <p>As cobranças aparecem aqui depois que você assina o plano. Durante o teste grátis, nada é cobrado.</p>
+    </div>
+    <?php endif; ?>
 </div>
 </main></body></html>

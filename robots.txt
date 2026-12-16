@@ -1,4 +1,14 @@
+# DOT-ON · robots.txt
+# Uma regra para todos os robôs (buscadores e assistentes de IA).
+# Áreas logadas, API e links pessoais (validação, folha) ficam fora do índice.
 User-agent: *
 Allow: /
+Disallow: /app/admin/
+Disallow: /app/sysadmin/
+Disallow: /app/me/
+Disallow: /app/api/
+Disallow: /app/install/
+Disallow: /app/folha.php
+Disallow: /app/validar.php
 
 Sitemap: https://dot-on.com.br/sitemap.xml

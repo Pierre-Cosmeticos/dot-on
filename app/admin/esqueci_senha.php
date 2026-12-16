@@ -22,21 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $base = 'https://dot-on.com.br/app';
             $link = "$base/admin/redefinir_senha.php?token=" . urlencode($info['token']);
 
-            $html = "<!DOCTYPE html><html><body style='font-family:Segoe UI,Arial,sans-serif;background:#f1f5f9;padding:20px;color:#1e293b'>
-<div style='max-width:560px;margin:auto;background:white;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08)'>
-<div style='background:linear-gradient(135deg,#0284c7,#38bdf8);color:white;padding:24px;text-align:center'>
-<h2 style='margin:0'>⏱ DOT-ON</h2>
-<p style='margin:6px 0 0;opacity:.92'>Redefinição de Senha</p></div>
-<div style='padding:30px'>
-<h3>Olá, " . htmlspecialchars($info['nome']) . "</h3>
-<p>Recebemos uma solicitação para redefinir a senha da sua conta DOT-ON. Clique no botão abaixo para criar uma nova senha:</p>
-<p style='text-align:center;margin:24px 0'>
-<a href='$link' style='display:inline-block;background:linear-gradient(135deg,#0284c7,#38bdf8);color:white;padding:13px 30px;border-radius:8px;text-decoration:none;font-weight:700'>🔐 Redefinir Senha</a>
-</p>
-<p style='font-size:.85rem;color:#64748b'>Ou copie e cole este link no navegador:<br><code style='word-break:break-all'>$link</code></p>
-<p style='font-size:.85rem;color:#94a3b8;margin-top:24px'>⏰ Este link é válido por 1 hora.<br>
-Se você não solicitou esta alteração, ignore este e-mail.</p>
-</div></div></body></html>";
+            $html = email_moldura("
+<h1 style='font-size:22px;margin:16px 0 8px;color:#0c111d'>Olá, " . htmlspecialchars($info['nome']) . "</h1>
+<p style='margin:0 0 18px'>Recebemos um pedido para redefinir a senha da sua conta DOT-ON. Clique no botão para criar uma nova senha:</p>
+<p style='margin:0 0 18px'>" . email_botao($link, 'Redefinir minha senha') . "</p>
+<p style='font-size:13px;color:#5b6472;margin:0'>Ou copie e cole este link no navegador:<br><code style='font-family:Consolas,monospace;word-break:break-all'>" . htmlspecialchars($link) . "</code></p>
+<p style='font-size:13px;color:#5b6472;margin:18px 0 0'>O link vale por 1 hora. Se você não pediu esta alteração, ignore este e-mail: sua senha continua a mesma.</p>");
 
             $texto = "Olá " . $info['nome'] . "\nClique no link para redefinir sua senha:\n$link\nVálido por 1 hora.";
 
@@ -53,54 +44,53 @@ Se você não solicitou esta alteração, ignore este e-mail.</p>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="robots" content="noindex">
 <title>Esqueci minha senha · DOT-ON</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%232457f5' stroke-width='4.5'/><circle cx='16' cy='16' r='5' fill='%2319b36b'/></svg>">
+<link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script>(function(){try{if(localStorage.getItem('dot-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<link rel="stylesheet" href="../assets/css/style.css">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;color:#0f172a;min-height:100vh;
-    display:flex;align-items:center;justify-content:center;padding:20px;-webkit-font-smoothing:antialiased;
-    background:radial-gradient(1100px 600px at 100% -10%,#dbeafe 0,transparent 55%),
-               radial-gradient(900px 500px at -10% 110%,#d1fae5 0,transparent 55%),#f8fafc}
-.card{background:#fff;border-radius:20px;padding:38px 36px;width:100%;max-width:410px;border:1px solid #e2e8f0;box-shadow:0 20px 50px rgba(15,23,42,.10)}
-.brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:22px}
-.brand .mark{display:flex;align-items:center;gap:10px;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin-bottom:10px}
-.brand h1{font-size:1.25rem;color:#0f172a}
-.brand p{color:#64748b;font-size:.88rem;margin-top:6px}
-.alert{display:flex;align-items:center;gap:9px;padding:11px 14px;border-radius:10px;font-size:.86rem;margin-bottom:16px}
-.alert.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
-.alert.success{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
-.alert svg{flex-shrink:0}
-.field{margin-bottom:14px}
-.field label{display:block;font-size:.8rem;font-weight:600;color:#334155;margin-bottom:6px}
-.field input{width:100%;padding:11px 14px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:.95rem;outline:none;font-family:inherit}
-.field input:focus{border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.14)}
-.btn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:10px;border:none;background:#1d4ed8;color:#fff;font-size:.98rem;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(29,78,216,.28);margin-top:6px;transition:all .15s;font-family:inherit}
-.btn:hover{background:#1e40af}
-.links{margin-top:18px;text-align:center;font-size:.85rem}
-.links a{color:#1d4ed8;text-decoration:none;font-weight:500}
+/* telas de acesso: complementos locais de .login-page/.login-box */
+.login-page{padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+.auth-wrap{width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center}
+.login-box{max-width:none}
+.login-box input{min-height:46px;font-size:16px}
+.login-box .btn-block{min-height:48px;font-size:15px;margin-top:4px}
+.login-box .alert{margin:0 0 16px}
+.login-box .alert .ic{margin-top:1px}
+.login-box label small{display:block;font-weight:400;color:var(--muted);margin-top:6px;font-size:12.5px}
+.voltar{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:13.5px;color:var(--muted);min-height:44px}
+.voltar .ic{transform:scaleX(-1)}
+
 </style>
 </head>
-<body>
-<form class="card" method="post">
-<div class="brand">
-<div class="mark"><?= icon_logo(30) ?><span>DOT-ON</span></div>
-<h1>Esqueceu sua senha?</h1>
-<p>Informe seu e-mail e enviaremos um link para você criar uma nova senha.</p>
-</div>
-
-<?php if ($erro): ?><div class="alert err"><?= icon('alert', 18) ?><span><?=htmlspecialchars($erro)?></span></div><?php endif; ?>
-
+<body class="login-page">
+<div class="auth-wrap">
+<main class="login-box">
+    <div class="logo-big"><?= icon_logo(30) ?><span>DOT-ON</span></div>
 <?php if ($ok): ?>
-<div class="alert success"><?= icon('mail', 18) ?><span>Se este e-mail estiver cadastrado, você receberá um link em alguns minutos.</span></div>
-<div class="links"><a href="login.php">← Voltar ao login</a></div>
+    <h2>Confira seu e-mail</h2>
+    <div class="alert alert-ok" role="status"><?= icon('mail', 18) ?><span>Se este e-mail estiver cadastrado, você vai receber um link em alguns minutos. O link vale por 1 hora.</span></div>
+    <p class="sub" style="margin-bottom:18px">Não chegou? Veja a caixa de spam ou peça um novo link daqui a pouco.</p>
+    <a class="btn btn-primary btn-block" href="login.php">Voltar para o login</a>
 <?php else: ?>
-<div class="field">
-<label>Seu e-mail cadastrado</label>
-<input type="email" name="email" required autofocus placeholder="voce@empresa.com.br">
-</div>
-<button class="btn" type="submit"><?= icon('mail', 17) ?><span>Enviar link de redefinição</span></button>
-<div class="links"><a href="login.php">← Voltar ao login</a></div>
+    <h2>Esqueceu sua senha?</h2>
+    <p class="sub">Informe o e-mail que você usa para entrar. Enviamos um link para você criar uma senha nova.</p>
+
+    <?php if ($erro): ?><div class="alert alert-erro" role="alert"><?= icon('alert', 18) ?><span><?= htmlspecialchars($erro) ?>. Confira se digitou o endereço completo, como nome@empresa.com.br.</span></div><?php endif; ?>
+
+    <form method="post">
+        <label for="email">E-mail cadastrado
+            <input type="email" id="email" name="email" required autofocus autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="voce@empresa.com.br" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
+        </label>
+        <button class="btn btn-primary btn-block" type="submit"><?= icon('mail', 17) ?><span>Enviar link</span></button>
+    </form>
 <?php endif; ?>
-</form>
+</main>
+<a class="voltar" href="login.php"><?= icon('arrow-right', 15) ?>Voltar para o login</a>
+</div>
 </body>
 </html>

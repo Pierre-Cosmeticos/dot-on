@@ -1,5 +1,8 @@
 <?php
-$titulo = 'Justificativas & Correções'; $pagina = 'justificativas';
+$titulo = 'Justificativas e correções'; $pagina = 'justificativas';
+$subtitulo = 'Aprove ou rejeite ausências justificadas e pedidos de correção de batida.';
+require_once __DIR__ . '/../includes/icons.php';
+$acoes_topo = '<a href="horas_extras.php" class="btn btn-secondary">' . icon('extras', 16) . 'Pedidos de hora extra' . icon('arrow-right', 15) . '</a>';
 require __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/justificativas.php';
 
@@ -39,97 +42,141 @@ try {
                          WHERE u.empresa_id=? AND he.status='pendente' AND he.minutos_solicitados>0");
     $st->execute([$emp_id]); $he_pend = (int)$st->fetchColumn();
 } catch (Throwable $e) {}
+
+// ---- só apresentação ----
+$st_rotulo = ['pendente' => 'Pendente', 'aprovada' => 'Aprovada', 'rejeitada' => 'Rejeitada'];
+$st_icone  = ['pendente' => 'clock', 'aprovada' => 'check', 'rejeitada' => 'x'];
+$st_plural = ['pendente' => 'pendente', 'aprovada' => 'aprovada', 'rejeitada' => 'rejeitada', 'todos' => ''];
+$cat_plural = ['todas' => '', 'justificativa' => 'de justificativa', 'correcao' => 'de correção'];
 ?>
 <style>
-.aprov-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
-.aprov-toolbar .sep{flex:1}
-.jcard{background:#fff;border:1px solid #e2e8f0;border-left:5px solid #94a3b8;border-radius:12px;padding:16px;margin-bottom:12px}
-.jcard.correcao{border-left-color:#0284c7}
-.jcard.justificativa{border-left-color:#8b5cf6}
-.jcard.aprovada{border-left-color:#10b981}
-.jcard.rejeitada{border-left-color:#ef4444}
-.jcard .jhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.jcard .jhead strong{font-size:1.02rem}
-.jcard .jhead .who-meta{color:#64748b;font-size:.82rem}
-.jbadge{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:3px 9px;border-radius:20px}
-.jbadge.cat-correcao{background:#dbeafe;color:#1e3a8a}
-.jbadge.cat-justificativa{background:#ede9fe;color:#5b21b6}
-.jbadge.st-pendente{background:#fef3c7;color:#92400e}
-.jbadge.st-aprovada{background:#d1fae5;color:#065f46}
-.jbadge.st-rejeitada{background:#fee2e2;color:#991b1b}
-.jbody p{margin:3px 0;font-size:.9rem;color:#334155}
-.jbody .lbl{color:#64748b;font-weight:600}
-.correcao-box{background:#f0f9ff;border:1px dashed #7dd3fc;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:.88rem}
-.jactions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #f1f5f9}
-.jactions input[type=text]{flex:1;min-width:220px;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:8px}
-.anexo-link{display:inline-flex;align-items:center;gap:6px;background:#eff6ff;color:#1d4ed8;padding:6px 12px;border-radius:8px;text-decoration:none;font-size:.84rem;font-weight:600;margin-top:6px}
-.alert-info{background:#dbeafe;color:#1e3a8a;border:1px solid #93c5fd;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.sol-toolbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;margin-bottom:16px}
+.seg-group{display:flex;flex-direction:column;gap:5px;max-width:100%}
+.seg-lbl{font-size:12.5px;font-weight:600;color:var(--muted)}
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--subtle);border:1px solid var(--border);border-radius:var(--r-md);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg a{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;min-height:34px;border-radius:7px;color:var(--muted);font-size:13.5px;font-weight:600;white-space:nowrap;transition:background-color .12s,color .12s}
+.seg a:hover{color:var(--heading);background:var(--hover);text-decoration:none}
+.seg a[aria-current]{background:var(--card);color:var(--heading);box-shadow:0 0 0 1px var(--border),var(--shadow)}
+.seg .n{font-family:var(--font-mono);font-size:11.5px;font-weight:600;line-height:1.5;padding:0 7px;border-radius:var(--r-pill);background:var(--stamp);color:var(--card)}
+
+.sol-lista{padding:0;overflow:hidden}
+.sol{padding:18px 22px;border-bottom:1px solid var(--border)}
+.sol:last-child{border-bottom:none}
+.sol.aprovada{background:color-mix(in srgb,var(--success-soft) 40%,var(--card))}
+.sol.rejeitada{background:color-mix(in srgb,var(--danger-soft) 40%,var(--card))}
+.sol-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
+.sol-head .who strong{display:block;font-size:15.5px;color:var(--heading)}
+.sol-head .who span{font-size:13px;color:var(--muted)}
+.sol-head .tags{display:flex;gap:6px;flex-wrap:wrap}
+.sol .tag{text-transform:none;display:inline-flex;align-items:center;gap:4px}
+.tag.st-pendente{color:var(--stamp);background:var(--stamp-soft);border-color:transparent}
+.tag.cat{color:var(--text);border-color:var(--border-strong)}
+.sol-body{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:14px;margin:0}
+.sol-body dt{color:var(--muted);font-weight:600;font-size:13px;padding-top:1px}
+.sol-body dd{margin:0;color:var(--text);min-width:0;overflow-wrap:anywhere}
+.sol-body .t{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:13.5px}
+.sol-corr{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
+.sol-corr .hora{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:16px;font-weight:600;color:var(--heading)}
+.sol-corr small{width:100%;color:var(--muted);font-size:12.5px}
+.sol-anexo{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.sol-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.sol-actions input[type=text]{flex:1;min-width:220px}
+.btn-rejeitar:hover{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent);background:var(--danger-soft)}
+@media(max-width:600px){
+    .seg a{padding:6px 9px;font-size:13px}
+    .sol{padding:16px}
+    .sol-body{grid-template-columns:1fr;gap:2px}
+    .sol-body dd{margin-bottom:8px}
+    .sol-actions .btn{flex:1}
+}
 </style>
 
-<?php if ($msg): ?><div class="alert alert-<?= $msg_tipo==='ok'?'ok':'erro' ?>"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
+<?php if ($msg): ?><div class="alert alert-<?= $msg_tipo==='ok'?'ok':'erro' ?>" role="status"><?= icon($msg_tipo==='ok' ? 'check' : 'alert', 17) ?><span><?= htmlspecialchars($msg) ?></span></div><?php endif; ?>
 
-<div class="alert alert-info" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <span style="display:flex;align-items:center;gap:8px"><?= icon('justificativas', 17) ?>Central de aprovações: <strong><?= $pend_total ?></strong> justificativa(s)/correção(ões) pendente(s).</span>
-    <a href="horas_extras.php" class="btn btn-secondary"><?= icon('extras', 16) ?>Horas extras<?= $he_pend>0 ? " ($he_pend)" : '' ?> →</a>
+<div class="sol-toolbar">
+    <div class="seg-group">
+        <span class="seg-lbl" id="lbl-cat">Categoria</span>
+        <nav class="seg" aria-labelledby="lbl-cat">
+            <a href="?cat=todas&status=<?= $status ?>"<?= $cat==='todas'?' aria-current="page"':'' ?>>Todas</a>
+            <a href="?cat=justificativa&status=<?= $status ?>"<?= $cat==='justificativa'?' aria-current="page"':'' ?>><?= icon('justificativas', 15) ?>Justificativas</a>
+            <a href="?cat=correcao&status=<?= $status ?>"<?= $cat==='correcao'?' aria-current="page"':'' ?>><?= icon('ajuste', 15) ?>Correções</a>
+        </nav>
+    </div>
+    <div class="seg-group">
+        <span class="seg-lbl" id="lbl-st">Situação</span>
+        <nav class="seg" aria-labelledby="lbl-st">
+            <a href="?cat=<?= $cat ?>&status=pendente"<?= $status==='pendente'?' aria-current="page"':'' ?>>Pendentes<?php if ($pend_total > 0): ?> <span class="n" title="<?= $pend_total ?> pendente(s) no total"><?= $pend_total ?></span><?php endif; ?></a>
+            <a href="?cat=<?= $cat ?>&status=aprovada"<?= $status==='aprovada'?' aria-current="page"':'' ?>>Aprovadas</a>
+            <a href="?cat=<?= $cat ?>&status=rejeitada"<?= $status==='rejeitada'?' aria-current="page"':'' ?>>Rejeitadas</a>
+            <a href="?cat=<?= $cat ?>&status=todos"<?= $status==='todos'?' aria-current="page"':'' ?>>Todas</a>
+        </nav>
+    </div>
 </div>
 
-<div class="aprov-toolbar">
-    <strong style="color:#64748b;font-size:.8rem">Categoria:</strong>
-    <a href="?cat=todas&status=<?= $status ?>" class="btn <?= $cat==='todas'?'btn-primary':'btn-secondary' ?>">Todas</a>
-    <a href="?cat=justificativa&status=<?= $status ?>" class="btn <?= $cat==='justificativa'?'btn-primary':'btn-secondary' ?>"><?= icon('justificativas', 15) ?>Justificativas</a>
-    <a href="?cat=correcao&status=<?= $status ?>" class="btn <?= $cat==='correcao'?'btn-primary':'btn-secondary' ?>"><?= icon('ajuste', 15) ?>Correções</a>
-    <span class="sep"></span>
-    <strong style="color:#64748b;font-size:.8rem">Status:</strong>
-    <a href="?cat=<?= $cat ?>&status=pendente" class="btn <?= $status==='pendente'?'btn-primary':'btn-secondary' ?>">Pendentes</a>
-    <a href="?cat=<?= $cat ?>&status=aprovada" class="btn <?= $status==='aprovada'?'btn-primary':'btn-secondary' ?>">Aprovadas</a>
-    <a href="?cat=<?= $cat ?>&status=rejeitada" class="btn <?= $status==='rejeitada'?'btn-primary':'btn-secondary' ?>">Rejeitadas</a>
-    <a href="?cat=<?= $cat ?>&status=todos" class="btn <?= $status==='todos'?'btn-primary':'btn-secondary' ?>">Todas</a>
-</div>
-
-<div class="panel">
+<div class="panel sol-lista">
 <?php foreach ($lista as $j):
     $is_corr = $j['categoria'] === 'correcao';
     $tipo_label = jus_label_tipo($is_corr ? ($j['batida_tipo'] ?: 'esquecimento') : $j['tipo']);
+    $stt = $j['status'];
 ?>
-    <div class="jcard <?= $j['categoria'] ?> <?= $j['status']!=='pendente' ? $j['status'] : '' ?>">
-        <div class="jhead">
-            <strong><?= htmlspecialchars($j['nome_completo']) ?></strong>
-            <span class="who-meta"><?= htmlspecialchars($j['matricula']) ?> · enviado <?= date('d/m/Y H:i', strtotime($j['solicitado_em'])) ?></span>
-            <span class="jbadge cat-<?= $j['categoria'] ?>"><?= $is_corr ? 'Correção' : 'Justificativa' ?></span>
-            <span class="jbadge st-<?= $j['status'] ?>"><?= $j['status'] ?></span>
-        </div>
-        <div class="jbody">
-            <p><span class="lbl">Data de referência:</span> <?= date('d/m/Y', strtotime($j['data_ref'])) ?></p>
-            <p><span class="lbl"><?= $is_corr ? 'Batida a corrigir' : 'Tipo' ?>:</span> <?= htmlspecialchars($tipo_label) ?></p>
+    <article class="sol <?= htmlspecialchars($stt) ?>">
+        <header class="sol-head">
+            <div class="who">
+                <strong><?= htmlspecialchars($j['nome_completo']) ?></strong>
+                <span>Matrícula <?= htmlspecialchars((string)$j['matricula']) ?> · enviado em <time class="mono"><?= date('d/m/Y H:i', strtotime($j['solicitado_em'])) ?></time></span>
+            </div>
+            <div class="tags">
+                <span class="tag cat"><?= icon($is_corr ? 'ajuste' : 'justificativas', 13) ?><?= $is_corr ? 'Correção de batida' : 'Justificativa' ?></span>
+                <span class="tag <?= $stt === 'pendente' ? 'st-pendente' : 'tag-' . htmlspecialchars($stt) ?>"><?= icon($st_icone[$stt] ?? 'info', 13) ?><?= $st_rotulo[$stt] ?? htmlspecialchars(ucfirst($stt)) ?></span>
+            </div>
+        </header>
+        <dl class="sol-body">
+            <dt>Dia</dt>
+            <dd><time class="t"><?= date('d/m/Y', strtotime($j['data_ref'])) ?></time></dd>
             <?php if ($is_corr): ?>
-                <div class="correcao-box">
-                    Inserir batida de <strong><?= htmlspecialchars($tipo_label) ?></strong>
-                    às <strong><?= $j['horario_correto'] ? substr($j['horario_correto'],0,5) : '--:--' ?></strong>
-                    em <strong><?= date('d/m/Y', strtotime($j['data_ref'])) ?></strong>.
-                    <?php if ($j['batida_id']): ?><br><small>Batida registrada (id <?= (int)$j['batida_id'] ?>).</small><?php endif; ?>
-                </div>
+                <dt>Pedido</dt>
+                <dd class="sol-corr">
+                    Inserir
+                    <?php if ($j['batida_tipo']): ?><span class="tag tag-<?= htmlspecialchars($j['batida_tipo']) ?>"><?= htmlspecialchars($tipo_label) ?></span><?php else: ?><strong><?= htmlspecialchars($tipo_label) ?></strong><?php endif; ?>
+                    às <time class="hora"><?= $j['horario_correto'] ? substr($j['horario_correto'],0,5) : '--:--' ?></time>
+                    <?php if ($j['batida_id']): ?><small>Batida registrada (id <?= (int)$j['batida_id'] ?>).</small><?php endif; ?>
+                </dd>
+            <?php else: ?>
+                <dt>Tipo</dt>
+                <dd><?= htmlspecialchars($tipo_label) ?></dd>
             <?php endif; ?>
-            <p><span class="lbl">Motivo:</span> <?= nl2br(htmlspecialchars($j['motivo'])) ?></p>
+            <dt>Motivo</dt>
+            <dd><?= nl2br(htmlspecialchars($j['motivo'])) ?></dd>
             <?php if (!empty($j['anexo_arquivo'])): ?>
-                <a class="anexo-link" href="anexo.php?id=<?= (int)$j['id'] ?>" target="_blank"><?= icon('justificativas', 15) ?>Ver comprovação<?= $j['anexo_nome_original'] ? ' · '.htmlspecialchars($j['anexo_nome_original']) : '' ?></a>
+                <dt>Comprovação</dt>
+                <dd><a class="sol-anexo" href="anexo.php?id=<?= (int)$j['id'] ?>" target="_blank" rel="noopener"><?= icon('justificativas', 15) ?><?= $j['anexo_nome_original'] ? htmlspecialchars($j['anexo_nome_original']) : 'Ver arquivo' ?></a></dd>
             <?php endif; ?>
-            <?php if ($j['status'] !== 'pendente'): ?>
-                <p style="margin-top:8px"><span class="lbl">Decisão:</span> <?= date('d/m/Y H:i', strtotime($j['decidido_em'])) ?>
-                <?php if ($j['motivo_decisao']): ?> · <em><?= htmlspecialchars($j['motivo_decisao']) ?></em><?php endif; ?></p>
+            <?php if ($stt !== 'pendente'): ?>
+                <dt>Decisão</dt>
+                <dd><time class="t"><?= date('d/m/Y H:i', strtotime($j['decidido_em'])) ?></time><?php if ($j['motivo_decisao']): ?> · <em><?= htmlspecialchars($j['motivo_decisao']) ?></em><?php endif; ?></dd>
             <?php endif; ?>
-        </div>
-        <?php if ($j['status'] === 'pendente' && $pode_decidir): ?>
-        <form method="post" class="jactions">
+        </dl>
+        <?php if ($stt === 'pendente' && $pode_decidir): ?>
+        <form method="post" class="sol-actions">
             <?= csrf_field() ?>
             <input type="hidden" name="id" value="<?= (int)$j['id'] ?>">
-            <input type="text" name="motivo" placeholder="Observação da decisão (opcional)">
-            <button name="acao" value="aprovar" class="btn btn-success"><?= icon('check', 16) ?>Aprovar<?= $is_corr ? ' e registrar batida' : '' ?></button>
-            <button name="acao" value="rejeitar" class="btn btn-danger"><?= icon('x', 16) ?>Rejeitar</button>
+            <input type="text" name="motivo" placeholder="Observação da decisão (opcional)" aria-label="Observação da decisão (opcional)">
+            <button name="acao" value="aprovar" class="btn btn-primary"><?= icon('check', 16) ?>Aprovar<?= $is_corr ? ' e registrar batida' : '' ?></button>
+            <button name="acao" value="rejeitar" class="btn btn-secondary btn-rejeitar"><?= icon('x', 16) ?>Rejeitar</button>
         </form>
         <?php endif; ?>
-    </div>
+    </article>
 <?php endforeach; if (!$lista): ?>
-    <p class="empty">Nenhuma solicitação <?= $status!=='todos' ? htmlspecialchars($status) : '' ?> nesta categoria.</p>
+    <div class="empty-state">
+        <?= icon($status === 'pendente' ? 'check' : 'inbox', 28) ?>
+        <?php if ($status === 'pendente'): ?>
+            <h3>Nada esperando aprovação</h3>
+            <p>Quando um funcionário justificar uma ausência ou pedir a correção de uma batida, o pedido aparece aqui.</p>
+        <?php else: ?>
+            <h3>Nenhuma solicitação <?= trim($cat_plural[$cat] . ' ' . $st_plural[$status]) ?: 'encontrada' ?></h3>
+            <p>Troque a categoria ou a situação acima para ver outros pedidos.</p>
+        <?php endif; ?>
+    </div>
 <?php endif; ?>
 </div>
 

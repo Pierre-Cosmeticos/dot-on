@@ -74,7 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$titulo = 'Envio automático da folha'; $pagina = 'folha_envio';
+$titulo = 'Envio da folha'; $pagina = 'folha_envio';
+$subtitulo = 'A folha de ponto da equipe chega por e-mail, com link pessoal, na frequência que você escolher.';
 require __DIR__ . '/_layout.php';
 
 $flash = $_SESSION['folha_flash'] ?? null;
@@ -104,83 +105,117 @@ if ($cfg['ativo'] && $dests) {
 $smtp_ok = (bool)smtp_config();
 ?>
 <style>
-.fe-dias{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;max-width:560px}
+.fe-nota{color:var(--muted);font-size:13.5px;line-height:1.55;max-width:78ch}
+.fe-nota strong{color:var(--text)}
+.fe-intro{margin-bottom:16px}
+.fe-contagem{color:var(--muted);font-size:13px}
+.fe-dests{margin-bottom:16px}
+.fe-opc{font-weight:400;color:var(--muted)}
+.fe-ao-lado{margin-left:10px}
+.fe-bloco .fe-intro{margin-bottom:10px}
+.fe-dias{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;max-width:560px}
 .fe-dias label{display:block;position:relative;cursor:pointer;user-select:none}
 .fe-dias input{position:absolute;opacity:0;width:100%;height:100%;left:0;top:0;margin:0;cursor:pointer}
-.fe-dias span{display:block;text-align:center;border:1px solid var(--border);border-radius:8px;padding:7px 0;font-size:14px}
-.fe-dias input:checked+span{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:700}
-.fe-dias input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}
-.fe-freq{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
-.fe-freq label{border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;display:block}
-.fe-freq small{display:block;color:var(--muted);margin-top:4px;font-size:12px;line-height:1.35}
-.fe-in{padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--card);color:var(--text)}
-.fe-nota{color:var(--muted);font-size:13px;line-height:1.5}
-.fe-tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.fe-tag.ok{background:#dcfce7;color:#166534}.fe-tag.erro{background:#fee2e2;color:#991b1b}
-.fe-tag.neutro{background:var(--subtle);color:var(--muted)}.fe-tag.info{background:#dbeafe;color:#1e40af}
-.fe-acoes{display:flex;gap:6px;flex-wrap:wrap}
+.fe-dias span{display:block;text-align:center;border:1px solid var(--border-strong);border-radius:var(--r-sm);padding:8px 0;font-family:var(--font-mono);font-size:13.5px;font-variant-numeric:tabular-nums;background:var(--card);transition:background-color .12s,border-color .12s,color .12s}
+.fe-dias label:hover span{background:var(--hover)}
+.fe-dias input:checked+span{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:600}
+.fe-dias input:focus-visible+span{box-shadow:var(--focus)}
+.fe-freq{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:18px}
+.fe-freq label{border:1px solid var(--border-strong);border-radius:var(--r-md);padding:12px 14px;cursor:pointer;display:block;background:var(--card);transition:background-color .12s,border-color .12s}
+.fe-freq label:hover{background:var(--subtle)}
+.fe-freq label:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}
+.fe-freq label:has(input:focus-visible){box-shadow:var(--focus)}
+.fe-freq strong{color:var(--heading)}
+.fe-freq small{display:block;color:var(--muted);margin-top:4px;font-size:12.5px;line-height:1.4}
+.fe-bloco{margin-bottom:18px}
+.fe-bloco .field{max-width:260px}
+.fe-liga{display:flex;align-items:center;gap:10px;margin:4px 0 18px;cursor:pointer;width:fit-content}
+.fe-liga input{width:18px;height:18px}
+.fe-add{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding-top:16px;border-top:1px solid var(--border)}
+.fe-add .field{margin:0}
+.fe-add .field.email{flex:1 1 260px;max-width:360px}
+.fe-add .field.nome{flex:1 1 180px;max-width:240px}
+.fe-status{margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
+.fe-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .fe-acoes form{margin:0}
-.fe-scroll{overflow-x:auto}
+.tbl td.nowrap{white-space:nowrap}
+.tbl .tag{text-transform:none}
+.tbl small.fe-nota{font-size:12.5px}
+.fe-vazio{display:flex;gap:10px;align-items:flex-start;padding:14px;border:1px dashed var(--border-strong);border-radius:var(--r-md);color:var(--muted);font-size:14px;margin-bottom:16px}
+.fe-vazio .ic{margin-top:2px;color:var(--faint)}
+.fe-vazio strong{color:var(--text);display:block}
 </style>
 
 <?php if ($flash && $flash['msg'] !== ''): ?>
 <div class="alert <?= $flash['tipo'] === 'ok' ? 'alert-ok' : 'alert-erro' ?>"><?= $h($flash['msg']) ?></div>
 <?php endif; ?>
 <?php if (!$smtp_ok): ?>
-<div class="alert alert-erro">O envio de e-mails do sistema não está configurado. Fale com o suporte antes de ativar o envio automático.</div>
+<div class="notice erro" role="status"><span><?= icon('alert', 17) ?>O envio de e-mails do sistema não está configurado. Fale com o suporte antes de ativar o envio automático.</span></div>
 <?php endif; ?>
 
 <div class="panel">
-    <h2><?= icon('mail', 18) ?>Quem recebe</h2>
-    <p class="fe-nota" style="margin-bottom:14px">
+    <div class="panel-head">
+        <h2><?= icon('mail', 18) ?>Quem recebe</h2>
+        <span class="mono fe-contagem"><?= count($dests) ?> de <?= FOLHA_MAX_DESTINATARIOS ?></span>
+    </div>
+    <p class="fe-nota fe-intro">
         Contador, RH, contas a pagar ou você mesmo. Cada pessoa recebe um e-mail com um link para a folha de ponto
         de todos os funcionários. O e-mail não leva dados de funcionários, e a folha do link não mostra CPF nem PIS.
     </p>
     <?php if ($dests): ?>
-    <div class="fe-scroll"><table class="tbl" style="margin-bottom:16px">
+    <div class="tbl-wrap fe-dests"><table class="tbl">
         <thead><tr><th>E-mail</th><th>Nome</th><th>Desde</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($dests as $d): ?>
             <tr>
                 <td><?= $h($d['email']) ?></td>
                 <td><?= $h($d['nome'] ?: '—') ?></td>
-                <td><?= $h(folha_fmt_data($d['criado_em'])) ?></td>
-                <td style="text-align:right">
+                <td class="t nowrap"><?= $h(folha_fmt_data($d['criado_em'])) ?></td>
+                <td>
+                    <div class="fe-acoes">
                     <form method="post" onsubmit="return confirm('Remover este e-mail da lista?')">
                         <?= csrf_field() ?>
                         <input type="hidden" name="acao" value="del_dest">
                         <input type="hidden" name="id" value="<?= (int)$d['id'] ?>">
                         <button class="btn btn-secondary btn-sm"><?= icon('trash', 14) ?>Remover</button>
                     </form>
+                    </div>
                 </td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table></div>
     <?php else: ?>
-    <p class="fe-nota" style="margin-bottom:14px"><strong>Nenhum e-mail cadastrado ainda.</strong></p>
+    <div class="fe-vazio"><?= icon('inbox', 18) ?><span><strong>Ninguém recebe a folha ainda.</strong>Adicione abaixo o e-mail do contador, do RH ou o seu.</span></div>
     <?php endif; ?>
 
     <?php if (count($dests) < FOLHA_MAX_DESTINATARIOS): ?>
-    <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <form method="post" class="fe-add">
         <?= csrf_field() ?>
         <input type="hidden" name="acao" value="add_dest">
-        <label class="fe-nota">E-mail<br><input class="fe-in" type="email" name="email" required maxlength="190" placeholder="contador@exemplo.com.br" style="min-width:260px"></label>
-        <label class="fe-nota">Nome (opcional)<br><input class="fe-in" type="text" name="nome" maxlength="120" placeholder="Ex.: Contador"></label>
-        <button class="btn btn-primary"><?= icon('plus', 16) ?>Adicionar</button>
+        <label class="field email">E-mail
+            <input type="email" name="email" required maxlength="190" placeholder="contador@exemplo.com.br">
+        </label>
+        <label class="field nome"><span>Nome <span class="fe-opc">(opcional)</span></span>
+            <input type="text" name="nome" maxlength="120" placeholder="Ex.: Contador">
+        </label>
+        <button class="btn btn-primary"><?= icon('plus', 16) ?>Adicionar e-mail</button>
     </form>
     <?php else: ?>
-    <p class="fe-nota">Limite de <?= FOLHA_MAX_DESTINATARIOS ?> e-mails atingido.</p>
+    <p class="fe-nota">Limite de <?= FOLHA_MAX_DESTINATARIOS ?> e-mails atingido. Remova um para adicionar outro.</p>
     <?php endif; ?>
 </div>
 
 <div class="panel">
-    <h2><?= icon('clock', 18) ?>Quando enviar</h2>
+    <div class="panel-head">
+        <h2><?= icon('clock', 18) ?>Quando enviar</h2>
+        <?= $cfg['ativo'] ? '<span class="tag tag-aprovada">Ligado</span>' : '<span class="tag tag-encerrada">Desligado</span>' ?>
+    </div>
     <form method="post" id="fe-form">
         <?= csrf_field() ?>
         <input type="hidden" name="acao" value="salvar">
 
-        <div class="fe-freq">
+        <div class="fe-freq" role="radiogroup" aria-label="Frequência do envio">
             <label><input type="radio" name="frequencia" value="dias_mes" <?= $cfg['frequencia'] === 'dias_mes' ? 'checked' : '' ?>> <strong>Dias do mês</strong>
                 <small>Nos dias que você marcar (ex.: 15 e 30). Folha do dia 1 até a véspera do envio.</small></label>
             <label><input type="radio" name="frequencia" value="semanal" <?= $cfg['frequencia'] === 'semanal' ? 'checked' : '' ?>> <strong>Semanal</strong>
@@ -191,8 +226,8 @@ $smtp_ok = (bool)smtp_config();
                 <small>Todo dia. Folha acumulada do mês, do dia 1 até a véspera.</small></label>
         </div>
 
-        <div data-freq="dias_mes" style="margin-bottom:16px">
-            <p class="fe-nota" style="margin-bottom:8px">Marque os dias do envio. Em mês que não tem o dia marcado (29, 30 ou 31), o envio sai no último dia.</p>
+        <div data-freq="dias_mes" class="fe-bloco">
+            <p class="fe-nota fe-intro">Marque os dias do envio. Em mês que não tem o dia marcado (29, 30 ou 31), o envio sai no último dia.</p>
             <div class="fe-dias">
                 <?php for ($d = 1; $d <= 31; $d++): ?>
                 <label><input type="checkbox" name="dias[]" value="<?= $d ?>" <?= in_array($d, $dias_sel, true) ? 'checked' : '' ?>><span><?= $d ?></span></label>
@@ -200,9 +235,9 @@ $smtp_ok = (bool)smtp_config();
             </div>
         </div>
 
-        <div data-freq="semanal" style="margin-bottom:16px">
-            <label class="fe-nota">Dia da semana<br>
-                <select class="fe-in" name="dia_semana">
+        <div data-freq="semanal" class="fe-bloco">
+            <label class="field">Dia da semana
+                <select name="dia_semana">
                     <?php foreach (FOLHA_DIAS_SEMANA as $i => $nome): ?>
                     <option value="<?= $i ?>" <?= $cfg['dia_semana'] === $i ? 'selected' : '' ?>><?= $h($nome) ?></option>
                     <?php endforeach; ?>
@@ -210,21 +245,21 @@ $smtp_ok = (bool)smtp_config();
             </label>
         </div>
 
-        <label style="display:flex;align-items:center;gap:10px;margin:6px 0 16px;cursor:pointer">
-            <input type="checkbox" name="ativo" value="1" <?= $cfg['ativo'] ? 'checked' : '' ?> style="width:18px;height:18px">
+        <label class="fe-liga">
+            <input type="checkbox" name="ativo" value="1" <?= $cfg['ativo'] ? 'checked' : '' ?>>
             <span><strong>Envio automático ligado</strong></span>
         </label>
 
         <button class="btn btn-primary"><?= icon('save', 16) ?>Salvar</button>
     </form>
 
-    <p class="fe-nota" style="margin-top:16px">
+    <p class="fe-nota fe-status">
         <?php if (!$cfg['ativo']): ?>
             O envio automático está <strong>desligado</strong>.
         <?php elseif (!$dests): ?>
-            Envio ligado, mas <strong>sem e-mails cadastrados</strong> — nada será enviado.
+            Envio ligado, mas <strong>sem e-mails cadastrados</strong>: nada será enviado.
         <?php elseif ($proximo): ?>
-            Próximo envio: <strong><?= $h(folha_fmt_data($proximo)) ?></strong><?= $proximo === $hoje ? ' (hoje, na próxima rodada de envios)' : ', pela manhã' ?>.
+            Próximo envio: <strong class="mono"><?= $h(folha_fmt_data($proximo)) ?></strong><?= $proximo === $hoje ? ' (hoje, na próxima rodada de envios)' : ', pela manhã' ?>.
         <?php endif; ?>
         O dia do envio não entra na folha, porque ainda não terminou.
     </p>
@@ -232,43 +267,45 @@ $smtp_ok = (bool)smtp_config();
 
 <div class="panel">
     <h2><?= icon('send', 18) ?>Enviar agora</h2>
-    <p class="fe-nota" style="margin-bottom:14px">
+    <p class="fe-nota fe-intro">
         Manda já para todos os e-mails da lista, sem esperar a agenda. Período de hoje:
-        <strong><?= $h(folha_fmt_data($p_ini)) ?> a <?= $h(folha_fmt_data($p_fim)) ?></strong>.
+        <strong class="mono"><?= $h(folha_fmt_data($p_ini)) ?> a <?= $h(folha_fmt_data($p_fim)) ?></strong>.
     </p>
     <form method="post" onsubmit="return confirm('Enviar a folha de ponto agora para <?= count($dests) ?> e-mail(s)?')">
         <?= csrf_field() ?>
         <input type="hidden" name="acao" value="enviar_agora">
-        <button class="btn btn-success" <?= (!$dests || !$smtp_ok) ? 'disabled' : '' ?>><?= icon('send', 16) ?>Enviar agora</button>
+        <button class="btn btn-primary" <?= (!$dests || !$smtp_ok) ? 'disabled' : '' ?>><?= icon('send', 16) ?>Enviar agora</button>
+        <?php if (!$dests): ?><span class="fe-nota fe-ao-lado">Adicione pelo menos um e-mail para enviar.</span><?php endif; ?>
     </form>
 </div>
 
 <div class="panel">
     <h2><?= icon('inbox', 18) ?>Histórico de envios</h2>
-    <p class="fe-nota" style="margin-bottom:14px">
+    <p class="fe-nota fe-intro">
         Cada link vale <?= FOLHA_VALIDADE_DIAS ?> dias e é só de quem recebeu. "Aberto" pode aparecer antes de a pessoa ler,
         porque alguns programas de e-mail abrem os links sozinhos para verificá-los.
     </p>
-    <div class="fe-scroll"><table class="tbl">
+    <?php if ($historico): ?>
+    <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Enviado em</th><th>Para</th><th>Período</th><th>Tipo</th><th>Situação</th><th>Aberto</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($historico as $v):
             $cancelado = !empty($v['cancelado_em']);
             $vencido   = !$cancelado && $v['expira_em'] < $agora;
             $falhou    = !(int)$v['email_enviado'];
-            if ($cancelado)     { $tag = ['neutro', 'Cancelado']; }
-            elseif ($falhou)    { $tag = ['erro', 'E-mail não enviado']; }
-            elseif ($vencido)   { $tag = ['neutro', 'Vencido']; }
-            else                { $tag = ['ok', 'Válido até ' . folha_fmt_data($v['expira_em'])]; }
+            if ($cancelado)     { $tag = ['tag-encerrada', 'Cancelado']; }
+            elseif ($falhou)    { $tag = ['tag-rejeitada', 'E-mail não enviado']; }
+            elseif ($vencido)   { $tag = ['tag-encerrada', 'Vencido']; }
+            else                { $tag = ['tag-aprovada', 'Válido até ' . folha_fmt_data($v['expira_em'])]; }
         ?>
             <tr>
-                <td style="white-space:nowrap"><?= $h(date('d/m/Y H:i', strtotime($v['criado_em']))) ?></td>
+                <td class="t nowrap"><?= $h(date('d/m/Y H:i', strtotime($v['criado_em']))) ?></td>
                 <td><?= $h($v['email']) ?><?= $v['nome'] ? '<br><small class="fe-nota">' . $h($v['nome']) . '</small>' : '' ?></td>
-                <td style="white-space:nowrap"><?= $h(date('d/m', strtotime($v['inicio']))) ?> a <?= $h(folha_fmt_data($v['fim'])) ?></td>
-                <td><span class="fe-tag <?= $v['origem'] === 'manual' ? 'info' : 'neutro' ?>"><?= $v['origem'] === 'manual' ? 'Manual' : 'Agendado' ?></span></td>
-                <td><span class="fe-tag <?= $tag[0] ?>"><?= $h($tag[1]) ?></span></td>
-                <td><?= $v['aberto_em']
-                        ? $h(date('d/m/Y H:i', strtotime($v['ultimo_acesso'] ?: $v['aberto_em']))) . '<br><small class="fe-nota">' . (int)$v['acessos'] . ' vez(es)</small>'
+                <td class="t nowrap"><?= $h(date('d/m', strtotime($v['inicio']))) ?> a <?= $h(folha_fmt_data($v['fim'])) ?></td>
+                <td><span class="tag <?= $v['origem'] === 'manual' ? 'tag-aberta' : 'tag-encerrada' ?>"><?= $v['origem'] === 'manual' ? 'Manual' : 'Agendado' ?></span></td>
+                <td><span class="tag <?= $tag[0] ?>"><?= $h($tag[1]) ?></span></td>
+                <td class="nowrap"><?= $v['aberto_em']
+                        ? '<span class="t">' . $h(date('d/m/Y H:i', strtotime($v['ultimo_acesso'] ?: $v['aberto_em']))) . '</span><br><small class="fe-nota">' . (int)$v['acessos'] . ' vez(es)</small>'
                         : '<span class="fe-nota">Ainda não</span>' ?></td>
                 <td>
                     <div class="fe-acoes">
@@ -284,18 +321,23 @@ $smtp_ok = (bool)smtp_config();
                             <?= csrf_field() ?>
                             <input type="hidden" name="acao" value="cancelar">
                             <input type="hidden" name="id" value="<?= (int)$v['id'] ?>">
-                            <button class="btn btn-secondary btn-sm">Cancelar link</button>
+                            <button class="btn btn-ghost btn-sm">Cancelar link</button>
                         </form>
                         <?php endif; ?>
                     <?php endif; ?>
                     </div>
                 </td>
             </tr>
-        <?php endforeach; if (!$historico): ?>
-            <tr><td colspan="7" class="empty">Nenhum envio ainda.</td></tr>
-        <?php endif; ?>
+        <?php endforeach; ?>
         </tbody>
     </table></div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('inbox', 28) ?>
+        <h3>Nenhum envio ainda</h3>
+        <p>Cada folha enviada aparece aqui com o link, a validade e se já foi aberta. Use “Enviar agora” para mandar a primeira.</p>
+    </div>
+    <?php endif; ?>
 </div>
 
 <script>

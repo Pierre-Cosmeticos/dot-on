@@ -73,7 +73,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .container { max-width:760px; margin:0 auto; }
 .hero { background:rgba(255,255,255,0.05); padding:36px 32px; border-radius:16px; backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.1); margin-bottom:24px; text-align:center; }
 .hero .empresa { font-size:13px; color:#94a3b8; letter-spacing:1px; text-transform:uppercase; margin-bottom:8px; }
-.hero h1 { font-size:32px; color:#fff; margin-bottom:8px; font-weight:700; }
+.hero h1 { font-size:32px; color:#fff; margin-bottom:8px; font-weight:600; }
 .hero p { color:#cbd5e1; font-size:16px; line-height:1.6; }
 .logo-emoji { font-size:48px; margin-bottom:12px; }
 .download-card { background:#fff; color:#0f172a; padding:32px; border-radius:16px; text-align:center; margin-bottom:24px; box-shadow:0 16px 32px rgba(0,0,0,0.3); }
@@ -86,7 +86,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .steps h2 { color:#fff; margin-bottom:18px; font-size:20px; }
 .step { display:flex; gap:14px; padding:14px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
 .step:last-child { border:none; }
-.step-num { flex:0 0 32px; height:32px; background:#2563eb; color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+.step-num { flex:0 0 32px; height:32px; background:#2563eb; color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:14px; }
 .step-text { flex:1; color:#cbd5e1; line-height:1.5; padding-top:4px; }
 .step-text strong { color:#fff; }
 .footer { text-align:center; margin-top:24px; color:#64748b; font-size:13px; }
