@@ -32,6 +32,7 @@ RewriteRule ^app/api/(.+)$ app/api/index.php [L,QSA]
     ExpiresByType application/javascript "access plus 1 month"
     ExpiresByType image/png "access plus 1 month"
     ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
     ExpiresByType image/svg+xml "access plus 1 month"
     ExpiresByType image/x-icon "access plus 1 year"
     ExpiresByType font/woff2 "access plus 1 year"
@@ -54,7 +55,7 @@ RewriteRule ^app/api/(.+)$ app/api/index.php [L,QSA]
     Header set X-Frame-Options "SAMEORIGIN"
     Header set X-XSS-Protection "1; mode=block"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
-    Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header set Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
     # HSTS (ative só quando tiver SSL 100% funcionando)
     # Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 </IfModule>
@@ -74,5 +75,6 @@ AddDefaultCharset UTF-8
 <IfModule mod_mime.c>
     AddType image/svg+xml svg svgz
     AddType font/woff2 woff2
+    AddType image/webp webp
     AddType application/manifest+json webmanifest
 </IfModule>

@@ -1,9 +1,10 @@
 <?php
-$titulo = 'Empresa · Dados Fiscais'; $pagina = 'empresa';
+$titulo = 'Empresa'; $pagina = 'empresa';
+$subtitulo = 'Dados fiscais que vão no cabeçalho do AFD e do AEJ (Portaria MTP 671/2021). Mantenha-os atualizados.';
 require __DIR__ . '/_layout.php';
 
 if (!in_array($user['perfil'], ['admin','rh'])) {
-    echo "<p>Acesso restrito.</p></main></body></html>"; exit;
+    echo '<div class="alert alert-erro">Só o administrador ou o RH podem ver e editar os dados da empresa.</div></main></body></html>'; exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -28,69 +29,83 @@ $stmt = db()->prepare("SELECT * FROM dot_empresas WHERE id=?");
 $stmt->execute([$user['empresa_id']]);
 $e = $stmt->fetch();
 ?>
+<style>
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}
+.form-grid.rep{grid-template-columns:1fr 2fr 1fr}
+.form-grid .span-2{grid-column:1/-1}
+.form-grid .field input{width:100%}
+.form-sec{margin:22px 0 4px;padding-top:18px;border-top:1px solid var(--border);font-size:15px;display:flex;align-items:center;gap:8px}
+.form-sec + p{color:var(--muted);font-size:13px;margin-bottom:12px}
+.form-sec .ic{color:var(--muted)}
+.form-acoes{margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.form-acoes small{color:var(--muted);font-size:13px}
+@media(max-width:640px){.form-grid,.form-grid.rep{grid-template-columns:1fr}}
+</style>
 <?php if (!empty($msg)): ?><div class="alert alert-ok"><?= $msg ?></div><?php endif; ?>
 
 <div class="panel">
-    <h2><?= icon('empresa', 18) ?>Identificação Fiscal da Empresa</h2>
-    <p style="color:#6b7280;font-size:13px;margin-bottom:16px">
-        Esses dados são exportados no cabeçalho do AFD/AEJ conforme Portaria MTP 671/2021.
-        Mantenha-os atualizados.
-    </p>
+    <h2><?= icon('empresa', 18) ?>Identificação fiscal</h2>
     <form method="post">
         <?= csrf_field() ?>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-            <label class="fld"><span>CNPJ *</span>
-                <input name="cnpj" value="<?= htmlspecialchars($e['cnpj']) ?>" placeholder="00.000.000/0000-00" required>
+        <div class="form-grid">
+            <label class="field">CNPJ
+                <input name="cnpj" value="<?= htmlspecialchars($e['cnpj']) ?>" placeholder="00.000.000/0000-00" required inputmode="numeric">
             </label>
-            <label class="fld"><span>CEI / NIT</span>
-                <input name="cei" value="<?= htmlspecialchars($e['cei'] ?? '') ?>" placeholder="000000000000">
+            <label class="field">CEI / NIT
+                <input name="cei" value="<?= htmlspecialchars($e['cei'] ?? '') ?>" placeholder="000000000000" inputmode="numeric">
+                <small>Opcional. Para empregador sem CNPJ.</small>
             </label>
-            <label class="fld"><span>CAEPF</span>
-                <input name="caepf" value="<?= htmlspecialchars($e['caepf'] ?? '') ?>" placeholder="00.000.000/000-00">
+            <label class="field">CAEPF
+                <input name="caepf" value="<?= htmlspecialchars($e['caepf'] ?? '') ?>" placeholder="00.000.000/000-00" inputmode="numeric">
+                <small>Opcional. Pessoa física com empregados.</small>
             </label>
-            <label class="fld"><span>CNO (Obras)</span>
-                <input name="cno" value="<?= htmlspecialchars($e['cno'] ?? '') ?>">
+            <label class="field">CNO
+                <input name="cno" value="<?= htmlspecialchars($e['cno'] ?? '') ?>" inputmode="numeric">
+                <small>Opcional. Cadastro Nacional de Obras.</small>
             </label>
-            <label class="fld" style="grid-column:span 2"><span>Razão Social *</span>
+            <label class="field span-2">Razão social
                 <input name="razao_social" value="<?= htmlspecialchars($e['razao_social']) ?>" required>
             </label>
-            <label class="fld" style="grid-column:span 2"><span>Nome Fantasia</span>
+            <label class="field span-2">Nome fantasia
                 <input name="nome_fantasia" value="<?= htmlspecialchars($e['nome_fantasia'] ?? '') ?>">
+                <small>É o nome que aparece no painel e nos e-mails.</small>
             </label>
-            <label class="fld" style="grid-column:span 2"><span>Endereço (Local de prestação do serviço)</span>
+            <label class="field span-2">Endereço do local de trabalho
                 <input name="endereco" value="<?= htmlspecialchars($e['endereco'] ?? '') ?>" placeholder="Rua, número, bairro">
             </label>
-            <label class="fld"><span>CEP</span>
-                <input name="cep" value="<?= htmlspecialchars($e['cep'] ?? '') ?>">
+            <label class="field">CEP
+                <input name="cep" value="<?= htmlspecialchars($e['cep'] ?? '') ?>" placeholder="00000-000" inputmode="numeric">
             </label>
-            <label class="fld"><span>Cidade</span>
+            <label class="field">Cidade
                 <input name="cidade" value="<?= htmlspecialchars($e['cidade'] ?? '') ?>">
             </label>
-            <label class="fld"><span>UF</span>
-                <input name="uf" value="<?= htmlspecialchars($e['uf'] ?? '') ?>" maxlength="2">
+            <label class="field">UF
+                <input name="uf" value="<?= htmlspecialchars($e['uf'] ?? '') ?>" maxlength="2" placeholder="SP" autocapitalize="characters">
             </label>
-            <label class="fld"><span>CNAE</span>
+            <label class="field">CNAE
                 <input name="cnae" value="<?= htmlspecialchars($e['cnae'] ?? '') ?>" placeholder="0000-0/00">
             </label>
         </div>
-        <h3 style="margin-top:20px;font-size:15px;display:flex;align-items:center;gap:8px"><?= icon('batidas', 17) ?>Identificação do REP-P</h3>
-        <div style="display:grid;grid-template-columns:1fr 2fr 1fr;gap:16px">
-            <label class="fld"><span>Modelo</span>
+
+        <h3 class="form-sec"><?= icon('batidas', 17) ?>Identificação do REP-P</h3>
+        <p>O registrador de ponto por programa (REP-P) que a empresa usa. Na dúvida, mantenha os valores padrão.</p>
+        <div class="form-grid rep">
+            <label class="field">Modelo
                 <input name="modelo_rep" value="<?= htmlspecialchars($e['modelo_rep'] ?? 'REP-P') ?>">
             </label>
-            <label class="fld"><span>Número de Fabricação (17 char)</span>
+            <label class="field">Número de fabricação
                 <input name="num_fabricacao" value="<?= htmlspecialchars($e['num_fabricacao'] ?? '') ?>" maxlength="17">
+                <small>Até 17 caracteres.</small>
             </label>
-            <label class="fld"><span>Versão Layout</span>
-                <input name="versao_layout" value="<?= htmlspecialchars($e['versao_layout'] ?? '003') ?>" maxlength="3">
+            <label class="field">Versão do layout
+                <input name="versao_layout" value="<?= htmlspecialchars($e['versao_layout'] ?? '003') ?>" maxlength="3" inputmode="numeric">
             </label>
         </div>
-        <button class="btn btn-primary" style="margin-top:16px"><?= icon('save', 17) ?>Salvar dados da empresa</button>
+        <div class="form-acoes">
+            <button class="btn btn-primary"><?= icon('save', 17) ?>Salvar dados da empresa</button>
+            <small>CNPJ e razão social são obrigatórios.</small>
+        </div>
     </form>
 </div>
 
-<style>
-.fld { display:flex; flex-direction:column; font-size:12px; color:#6b7280; font-weight:600 }
-.fld input { padding:9px 12px; border:1px solid #e5e7eb; border-radius:6px; font-size:14px; margin-top:4px; color:#1f2937 }
-</style>
 </main></body></html>

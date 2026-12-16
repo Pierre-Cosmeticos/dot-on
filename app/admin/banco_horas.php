@@ -1,5 +1,6 @@
 <?php
-$titulo = 'Banco de Horas'; $pagina = 'banco_horas';
+$titulo = 'Banco de horas'; $pagina = 'banco_horas';
+$subtitulo = 'Saldo de horas a favor e em débito por dia, conforme a jornada de cada funcionário.';
 require __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/banco_horas.php'; // apuração compartilhada (bh_apurar)
 
@@ -48,6 +49,46 @@ $stmt = db()->prepare("SELECT id, nome_completo FROM dot_usuarios WHERE empresa_
 $stmt->execute([$user['empresa_id']]);
 $funcs = $stmt->fetchAll();
 ?>
+<?php
+// ---- só apresentação ----
+$dsem   = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+$fmt_d  = fn($iso) => ($t = strtotime((string)$iso)) ? date('d/m/Y', $t) : (string)$iso;
+$saldo  = fn(int $m) => ($m > 0 ? '+' : '') . fmt_minutos($m);          // sinal explícito, não depende só da cor
+$cls    = fn(int $m) => $m > 0 ? 'pos' : ($m < 0 ? 'neg' : 'zero');
+$sit_cls = ['Falta' => 'sit-falta', 'Falta abonada' => 'sit-abonada', 'Feriado' => 'sit-feriado', 'Folga trab.' => 'sit-folga'];
+$sit_rot = ['Folga trab.' => 'Folga trabalhada'];
+$gestor = in_array($user['perfil'], ['admin','rh','gestor']);
+?>
+<style>
+.pos{color:var(--success)}.neg{color:var(--danger)}.zero{color:var(--muted)}
+.cards.bh{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.cards .card .num.pos{color:var(--success);font-weight:600}.cards .card .num.neg{color:var(--danger);font-weight:600}
+.cards .card.destaque{background:var(--subtle)}
+.cartao td,.cartao th{white-space:nowrap}
+.cartao .r{text-align:right}
+.cartao td.r{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:13px}
+.cartao .dia{font-family:var(--font-mono);font-size:13px;color:var(--heading)}
+.cartao .dia small{font-family:var(--font-sans);color:var(--muted);font-size:12px;margin-left:6px}
+.cartao tr.fds td{background:color-mix(in srgb,var(--subtle) 55%,transparent)}
+.cartao .vazio{color:var(--faint)}
+.cartao td.acum{font-weight:600;border-left:1px solid var(--border)}
+.cartao th.acum{border-left:1px solid var(--border)}
+.cartao .tag{text-transform:none}
+.cartao .sit-normal{color:var(--muted);font-size:13px}
+.cartao .abono{display:block;font-size:12px;color:var(--muted);margin-top:3px;white-space:normal}
+.tag.sit-falta{color:var(--danger);background:var(--danger-soft);border-color:transparent}
+.tag.sit-abonada{color:var(--success);background:var(--success-soft);border-color:transparent}
+.tag.sit-feriado{color:var(--primary);background:var(--primary-soft);border-color:transparent}
+.tag.sit-folga{color:var(--primary)}
+.ancora .form-inline{background:none;border:0;box-shadow:none;padding:0;margin:0}
+.ancora .form-inline input[name=saldo_inicial]{font-family:var(--font-mono);width:150px}
+.ancora .panel-sub{color:var(--muted);font-size:13.5px;margin:-6px 0 14px;max-width:72ch}
+.ancora .efetivo{color:var(--muted);font-size:13px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.ancora .efetivo .mono{color:var(--text)}
+.panel-head{flex-wrap:wrap}
+.panel-head .sub{color:var(--muted);font-size:13px;font-weight:400}
+</style>
+
 <form method="get" class="form-inline">
     <label>Funcionário
         <select name="func">
@@ -58,22 +99,83 @@ $funcs = $stmt->fetchAll();
     </label>
     <label>Início <input type="date" name="inicio" value="<?= htmlspecialchars($periodo_inicio) ?>"></label>
     <label>Fim <input type="date" name="fim" value="<?= htmlspecialchars($periodo_fim) ?>"></label>
-    <button class="btn btn-primary">Filtrar</button>
+    <button class="btn btn-primary"><?= icon('filter', 16) ?>Filtrar</button>
 </form>
 
 <?php if ($aviso_salvo): ?>
-    <div class="panel" style="border-left:4px solid #16a34a;background:#f0fdf4;color:#166534">
-        ✔ Âncora do banco de horas atualizada.
-    </div>
+    <div class="alert alert-ok" role="status"><?= icon('check', 17) ?><span>Âncora do banco de horas atualizada.</span></div>
 <?php endif; ?>
 
-<?php if (in_array($user['perfil'], ['admin','rh','gestor'])): ?>
+<div class="cards bh">
+    <?php if ($saldo_inicial): ?>
+    <div class="card"><div class="num <?= $cls($saldo_inicial) ?>"><?= $saldo($saldo_inicial) ?></div><div class="lbl">Saldo inicial herdado</div></div>
+    <?php endif; ?>
+    <?php if ($saldo_anterior): ?>
+    <div class="card"><div class="num <?= $cls($saldo_anterior) ?>"><?= $saldo($saldo_anterior) ?></div><div class="lbl">Saldo antes do período</div></div>
+    <?php endif; ?>
+    <div class="card"><div class="num"><?= fmt_minutos($total_positivo) ?></div><div class="lbl">Horas a favor</div></div>
+    <div class="card"><div class="num"><?= fmt_minutos($total_negativo) ?></div><div class="lbl">Horas em débito</div></div>
+    <div class="card destaque"><div class="num <?= $cls($saldo_acumulado) ?>"><?= $saldo($saldo_acumulado) ?></div><div class="lbl">Saldo final</div></div>
+    <div class="card"><div class="num"><?= count($dias) ?></div><div class="lbl">Dias apurados</div></div>
+</div>
+
 <div class="panel">
-    <h2>Âncora do banco de horas · <?= htmlspecialchars($f['nome_completo']) ?></h2>
-    <p style="color:var(--muted);font-size:.85rem;margin:.25rem 0 .75rem">
-        A apuração não conta nenhum dia anterior a esta data — é o que evita
-        débito falso do período em que a pessoa ainda não registrava ponto.
-        Em branco, o sistema usa a <strong>primeira batida</strong> como início.
+    <div class="panel-head">
+        <h2><?= icon('banco_horas', 18) ?>Apuração diária · <?= htmlspecialchars($f['nome_completo']) ?></h2>
+        <span class="sub">Carga conforme a jornada do funcionário</span>
+    </div>
+    <?php if ($dias): ?>
+    <div class="tbl-wrap">
+    <table class="tbl cartao">
+        <thead><tr><th>Data</th><th class="r">Carga</th><th class="r">Trabalhado</th><th>Situação</th><th class="r">Ocioso</th><th class="r">Extra</th><th class="r">Saldo do dia</th><th class="r acum">Acumulado</th></tr></thead>
+        <tbody>
+        <?php foreach ($dias as $d):
+            $ts = strtotime($d['data_ref']); $w = (int)date('w', $ts);
+            $ab = $d['abono'] ?? null; ?>
+            <tr class="<?= ($w === 0 || $w === 6) ? 'fds' : '' ?>">
+                <td class="dia"><?= date('d/m/Y', $ts) ?><small><?= $dsem[$w] ?></small></td>
+                <td class="r"><?= $d['carga'] ? fmt_minutos($d['carga']) : '<span class="vazio">—</span>' ?></td>
+                <td class="r"><?= fmt_minutos($d['minutos_trabalhados']) ?></td>
+                <td>
+                    <?php if (isset($sit_cls[$d['situacao']])): ?>
+                        <span class="tag <?= $sit_cls[$d['situacao']] ?>"><?= htmlspecialchars($sit_rot[$d['situacao']] ?? $d['situacao']) ?></span>
+                    <?php else: ?>
+                        <span class="sit-normal"><?= htmlspecialchars($d['situacao']) ?></span>
+                    <?php endif; ?>
+                    <?php if ($ab): ?>
+                        <span class="abono" title="<?= htmlspecialchars($ab['motivo']) ?>">
+                            <?= htmlspecialchars(jus_label_tipo($ab['tipo'])) ?>
+                            <?php if (!empty($ab['anexo_arquivo'])): ?>
+                                · <a href="anexo.php?id=<?= (int)$ab['id'] ?>" target="_blank" rel="noopener">comprovação</a>
+                            <?php endif; ?>
+                        </span>
+                    <?php endif; ?>
+                </td>
+                <td class="r"><?= fmt_minutos($d['minutos_ociosos']) ?></td>
+                <td class="r"><?= fmt_minutos($d['minutos_extras']) ?></td>
+                <td class="r <?= $cls($d['saldo']) ?>"><?= $saldo($d['saldo']) ?></td>
+                <td class="r acum <?= $cls($d['saldo_acumulado']) ?>"><?= $saldo($d['saldo_acumulado']) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('banco_horas', 28) ?>
+        <h3>Nada a apurar neste período</h3>
+        <p>Nenhum dia apurado entre <?= htmlspecialchars($fmt_d($periodo_inicio)) ?> e <?= htmlspecialchars($fmt_d($periodo_fim)) ?>. Amplie o período<?= $gestor ? ' ou confira a âncora do banco abaixo' : '' ?>.</p>
+    </div>
+    <?php endif; ?>
+</div>
+
+<?php if ($gestor): ?>
+<div class="panel ancora">
+    <h2><?= icon('config', 18) ?>Âncora do banco de horas · <?= htmlspecialchars($f['nome_completo']) ?></h2>
+    <p class="panel-sub">
+        A apuração não conta nenhum dia anterior a esta data. É o que evita débito falso
+        no período em que a pessoa ainda não registrava ponto. Em branco, o sistema usa a
+        <strong>primeira batida</strong> como início.
     </p>
     <form method="post" class="form-inline">
         <?= csrf_field() ?>
@@ -83,61 +185,13 @@ $funcs = $stmt->fetchAll();
         <label>Saldo inicial herdado (±HH:MM)
             <input type="text" name="saldo_inicial" placeholder="ex.: -12:30" value="<?= $saldo_inicial ? htmlspecialchars(fmt_minutos($saldo_inicial)) : '' ?>">
         </label>
-        <button class="btn btn-primary">Salvar âncora</button>
+        <button class="btn btn-secondary"><?= icon('save', 16) ?>Salvar âncora</button>
     </form>
-    <p style="color:var(--muted);font-size:.78rem;margin-top:.5rem">
-        Apurando a partir de <strong><?= htmlspecialchars($inicio_efetivo) ?></strong>
-        (âncora: <?= $data_inicio_banco ? htmlspecialchars($data_inicio_banco) : '—' ?>, <?= htmlspecialchars($data_inicio_fonte) ?>).
+    <p class="efetivo">
+        Apurando a partir de <strong class="mono"><?= htmlspecialchars($fmt_d($inicio_efetivo)) ?></strong>
+        (âncora: <?= $data_inicio_banco ? '<span class="mono">' . htmlspecialchars($fmt_d($data_inicio_banco)) . '</span>' : '—' ?>, <?= htmlspecialchars($data_inicio_fonte) ?>).
     </p>
 </div>
 <?php endif; ?>
-
-<div class="cards">
-    <?php if ($saldo_inicial): ?>
-    <div class="card"><div class="num" style="color:<?= $saldo_inicial>=0?'#16a34a':'#dc2626' ?>"><?= fmt_minutos($saldo_inicial) ?></div><div class="lbl">Saldo inicial herdado</div></div>
-    <?php endif; ?>
-    <?php if ($saldo_anterior): ?>
-    <div class="card"><div class="num" style="color:<?= $saldo_anterior>=0?'#16a34a':'#dc2626' ?>"><?= fmt_minutos($saldo_anterior) ?></div><div class="lbl">Saldo antes do período</div></div>
-    <?php endif; ?>
-    <div class="card"><div class="num" style="color:#16a34a"><?= fmt_minutos($total_positivo) ?></div><div class="lbl">Horas a favor</div></div>
-    <div class="card"><div class="num" style="color:#dc2626"><?= fmt_minutos($total_negativo) ?></div><div class="lbl">Horas em débito</div></div>
-    <div class="card"><div class="num" style="color:<?= $saldo_acumulado>=0?'#16a34a':'#dc2626' ?>"><?= fmt_minutos($saldo_acumulado) ?></div><div class="lbl">Saldo final</div></div>
-    <div class="card"><div class="num"><?= count($dias) ?></div><div class="lbl">Dias apurados</div></div>
-</div>
-
-<div class="panel">
-    <h2>Apuração diária · <?= htmlspecialchars($f['nome_completo']) ?> · carga conforme a jornada do funcionário</h2>
-    <table class="tbl">
-        <thead><tr><th>Data</th><th>Carga</th><th>Trab.</th><th>Situação</th><th>Ocioso</th><th>Extra</th><th>Saldo dia</th><th>Acumulado</th></tr></thead>
-        <tbody>
-        <?php foreach ($dias as $d): $cor = $d['saldo']>=0?'#16a34a':'#dc2626';
-            $badge = ['Falta'=>'#dc2626','Falta abonada'=>'#16a34a','Feriado'=>'#0d9488','Folga trab.'=>'#0284c7','Normal'=>'#64748b'][$d['situacao']] ?? '#64748b';
-            $ab = $d['abono'] ?? null; ?>
-            <tr>
-                <td><?= date('d/m/Y D', strtotime($d['data_ref'])) ?></td>
-                <td><?= $d['carga'] ? fmt_minutos($d['carga']) : '—' ?></td>
-                <td><?= fmt_minutos($d['minutos_trabalhados']) ?></td>
-                <td>
-                    <span style="color:<?= $badge ?>;font-weight:600"><?= $d['situacao'] ?></span>
-                    <?php if ($ab): ?>
-                        <div style="font-size:.72rem;color:var(--muted)" title="<?= htmlspecialchars($ab['motivo']) ?>">
-                            <?= htmlspecialchars(jus_label_tipo($ab['tipo'])) ?>
-                            <?php if (!empty($ab['anexo_arquivo'])): ?>
-                                · <a href="anexo.php?id=<?= (int)$ab['id'] ?>" target="_blank" style="color:#1d4ed8">comprovação</a>
-                            <?php endif; ?>
-                        </div>
-                    <?php endif; ?>
-                </td>
-                <td><?= fmt_minutos($d['minutos_ociosos']) ?></td>
-                <td><?= fmt_minutos($d['minutos_extras']) ?></td>
-                <td style="color:<?= $cor ?>;font-weight:600"><?= fmt_minutos($d['saldo']) ?></td>
-                <td style="color:<?= $d['saldo_acumulado']>=0?'#16a34a':'#dc2626' ?>;font-weight:700"><?= fmt_minutos($d['saldo_acumulado']) ?></td>
-            </tr>
-        <?php endforeach; if(!$dias): ?>
-            <tr><td colspan="8" class="empty">Sem dados no período</td></tr>
-        <?php endif; ?>
-        </tbody>
-    </table>
-</div>
 
 </main></body></html>

@@ -1,6 +1,7 @@
 <?php
 $pagina = 'instaladores';
 $titulo = 'Instaladores personalizados';
+$subtitulo = 'Link de instalação do agente Windows por empresa e versão publicada para o auto-update.';
 require_once __DIR__ . '/_layout.php';
 
 $pdo = db();
@@ -31,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['acao'] ?? '') === 'gerar')
             $pdo->prepare("UPDATE dot_empresas SET slug=? WHERE id=?")->execute([$slug, $emp_id]);
             sysadmin_log('gerar_instalador', $emp_id, ['slug'=>$slug]);
         }
-        $msg = "✓ Link de instalação gerado: /app/install/$slug";
+        $msg = "Link de instalação gerado: /app/install/$slug";
         $msg_tipo = 'success';
     }
 }
@@ -52,22 +53,27 @@ $agent_exe_data = $agent_exe_ok ? date('d/m/Y H:i', filemtime($agent_exe)) : '�
 $agent_exe_mb = $agent_exe_ok ? number_format(filesize($agent_exe)/1048576, 1, ',', '.') : '0';
 ?>
 
-<h1>📦 Instaladores Personalizados</h1>
+<?php if ($msg): ?><div class="alert <?= $msg_tipo === 'success' ? 'alert-ok' : 'alert-erro' ?>"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
 
 <div class="panel">
-    <h2 style="margin-top:0;">🔄 Versão do agent (auto-update)</h2>
-    <p style="color:#cbd5e1; line-height:1.7;">
-        Os agents já instalados checam esta versão no início e se atualizam sozinhos quando há uma mais nova.
-    </p>
-    <table style="max-width:640px;">
-        <tr><td style="color:#94a3b8;">Versão publicada</td>
-            <td><code style="background:#0f172a;padding:3px 8px;border-radius:4px;"><?= htmlspecialchars($agent_mf['versao']) ?></code>
-                <?php if ($agent_mf['obrigatoria']): ?><span style="color:#f59e0b;margin-left:8px;">⚠ obrigatória</span><?php endif; ?></td></tr>
-        <tr><td style="color:#94a3b8;">Executável</td>
-            <td><?= $agent_exe_ok ? "✓ $agent_exe_mb MB · atualizado em $agent_exe_data" : '<span style="color:#ef4444;">✗ ausente</span>' ?></td></tr>
-        <tr><td style="color:#94a3b8;">Notas</td><td style="color:#cbd5e1;"><?= htmlspecialchars($agent_mf['notas']) ?></td></tr>
+    <h2><?= icon('downloads', 18) ?>Versão do agente (auto-update)</h2>
+    <p class="lead">Os agentes já instalados conferem esta versão ao iniciar e se atualizam sozinhos quando há uma mais nova.</p>
+    <div class="tbl-wrap">
+    <table class="tbl kv">
+        <tr><th>Versão publicada</th>
+            <td><span class="code-pill"><?= htmlspecialchars($agent_mf['versao']) ?></span>
+                <?php if ($agent_mf['obrigatoria']): ?> <span class="tag tag-pendente">Obrigatória</span><?php endif; ?></td></tr>
+        <tr><th>Executável</th>
+            <td><?php if ($agent_exe_ok): ?>
+                <span class="tag tag-aprovada"><?= icon('check', 12) ?>Publicado</span>
+                <span class="sec t"><?= $agent_exe_mb ?> MB · atualizado em <?= $agent_exe_data ?></span>
+            <?php else: ?>
+                <span class="tag tag-rejeitada">Ausente</span>
+            <?php endif; ?></td></tr>
+        <tr><th>Notas da versão</th><td><?= htmlspecialchars($agent_mf['notas']) ?></td></tr>
     </table>
-    <p style="color:#64748b; font-size:13px; margin-top:14px; line-height:1.7;">
+    </div>
+    <p class="nota">
         <strong>Para publicar uma nova versão:</strong> (1) incremente <code>AGENT_VERSION</code> em <code>agent.py</code> e gere o novo <code>.exe</code>;
         (2) envie-o para <code>app/downloads/DOT-ON-Agent.exe</code>;
         (3) atualize a versão em <code>app/downloads/agent-version.json</code> para o mesmo número.
@@ -75,67 +81,68 @@ $agent_exe_mb = $agent_exe_ok ? number_format(filesize($agent_exe)/1048576, 1, '
     </p>
 </div>
 
-<?php if ($msg): ?><div class="alert <?= $msg_tipo ?>"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
-
 <div class="panel">
-    <h2 style="margin-top:0;">Como funciona</h2>
-    <p style="color:#cbd5e1; line-height:1.7;">
+    <h2><?= icon('info', 18) ?>Como funciona</h2>
+    <p class="lead">
         Cada empresa tem uma <strong>página única de instalação</strong> que entrega o agente Windows
         (<code>DOT-ON-Agent.exe</code>) com o endereço do servidor de produção já embutido.
     </p>
-    <ul style="color:#94a3b8; margin:12px 0 12px 24px; line-height:1.8;">
-        <li>⬇ Entrega <strong>apenas o executável</strong> — o funcionário não vê código nem configura nada</li>
-        <li>🌐 URL da API embutida no app (https://dot-on.com.br/app/api/)</li>
-        <li>🏢 A empresa do funcionário é identificada no <strong>login</strong> (e-mail → empresa)</li>
-        <li>🎨 Logo/cores da empresa (futuramente)</li>
+    <ul class="lista">
+        <li>Entrega <strong>apenas o executável</strong>: o funcionário não vê código nem configura nada.</li>
+        <li>URL da API embutida no app (<code>https://dot-on.com.br/app/api/</code>).</li>
+        <li>A empresa do funcionário é identificada no <strong>login</strong> (e-mail → empresa).</li>
+        <li>Logo e cores da empresa: previsto para uma próxima versão.</li>
     </ul>
-    <p style="color:#cbd5e1;">
-        Quando o funcionário acessa o link da empresa, baixa o <code>.exe</code> e dá duplo-clique.
-        Não precisa configurar URL, empresa, nada. Só fazer login.
-    </p>
+    <p class="nota">Quem acessa o link da empresa baixa o <code>.exe</code> e dá dois cliques. Não precisa configurar URL nem empresa: só fazer login.</p>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">🏢 Empresas e seus instaladores</h2>
-    <table>
+    <h2><?= icon('empresa', 18) ?>Empresas e seus instaladores</h2>
+    <?php if ($empresas): ?>
+    <div class="tbl-wrap">
+    <table class="tbl">
         <thead>
             <tr>
                 <th>#</th>
                 <th>Empresa</th>
                 <th>Slug</th>
                 <th>Link de instalação</th>
-                <th>Funcs</th>
-                <th>Ação</th>
+                <th>Funcionários</th>
+                <th><span class="sr-only">Ações</span></th>
             </tr>
         </thead>
         <tbody>
         <?php foreach ($empresas as $e): ?>
-            <tr>
-                <td>#<?= $e['id'] ?></td>
+            <tr<?= $empresa_id === (int)$e['id'] ? ' class="destaque" id="empresa-' . (int)$e['id'] . '"' : '' ?>>
+                <td class="t sec">#<?= $e['id'] ?></td>
                 <td><strong><?= htmlspecialchars($e['nome_fantasia'] ?: $e['razao_social']) ?></strong></td>
                 <td>
                     <?php if ($e['slug']): ?>
-                        <code style="background:#0f172a; padding:3px 8px; border-radius:4px;"><?= htmlspecialchars($e['slug']) ?></code>
+                        <code><?= htmlspecialchars($e['slug']) ?></code>
                     <?php else: ?>
-                        <span class="muted">— não gerado —</span>
+                        <span class="sec">Não gerado</span>
                     <?php endif; ?>
                 </td>
                 <td>
                     <?php if ($e['slug']): ?>
-                        <a href="<?= htmlspecialchars($base_url) ?>/install/<?= htmlspecialchars($e['slug']) ?>" target="_blank" style="color:#3b82f6;">
+                        <div class="row-acoes nowrap">
+                        <a href="<?= htmlspecialchars($base_url) ?>/install/<?= htmlspecialchars($e['slug']) ?>" target="_blank" rel="noopener">
                             <?= htmlspecialchars($base_url) ?>/install/<?= htmlspecialchars($e['slug']) ?>
                         </a>
-                        <button onclick="navigator.clipboard.writeText(<?= htmlspecialchars(json_encode($base_url . '/install/' . $e['slug']), ENT_QUOTES) ?>); this.textContent='✓ copiado!'" class="btn btn-sm btn-outline" style="margin-left:8px;">📋 copiar</button>
+                        <button type="button" onclick="navigator.clipboard.writeText(<?= htmlspecialchars(json_encode($base_url . '/install/' . $e['slug']), ENT_QUOTES) ?>); this.textContent='Copiado'" class="btn btn-sm btn-ghost">Copiar</button>
+                        </div>
+                    <?php else: ?>
+                        <span class="sec">—</span>
                     <?php endif; ?>
                 </td>
-                <td><?= $e['qtd_funcs'] ?></td>
-                <td>
+                <td class="t"><?= $e['qtd_funcs'] ?></td>
+                <td class="acoes">
                     <form method="post" style="display:inline;">
                         <?= csrf_field() ?>
                         <input type="hidden" name="acao" value="gerar">
                         <input type="hidden" name="empresa_id" value="<?= $e['id'] ?>">
-                        <button class="btn btn-sm <?= $e['slug']?'btn-outline':'' ?>">
-                            <?= $e['slug'] ? '🔄 Regenerar' : '✨ Gerar link' ?>
+                        <button class="btn btn-sm <?= $e['slug'] ? 'btn-secondary' : 'btn-primary' ?>">
+                            <?= $e['slug'] ? 'Regenerar' : 'Gerar link' ?>
                         </button>
                     </form>
                 </td>
@@ -143,19 +150,27 @@ $agent_exe_mb = $agent_exe_ok ? number_format(filesize($agent_exe)/1048576, 1, '
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('empresa', 28) ?>
+        <h3>Nenhuma empresa cadastrada</h3>
+        <p>O link de instalação é gerado por empresa. Assim que houver empresas, elas aparecem aqui.</p>
+    </div>
+    <?php endif; ?>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">💡 O que o funcionário recebe</h2>
-    <p style="color:#cbd5e1;">Quando acessa o link <code>/app/install/m4b-cosmeticos</code>:</p>
-    <ol style="color:#94a3b8; margin:12px 0 12px 24px; line-height:1.8;">
-        <li>Página com instruções claras + nome da empresa em destaque</li>
-        <li>Botão "⬇ Baixar DOT-ON-Agent.exe"</li>
-        <li>O funcionário recebe <strong>apenas o executável</strong> (<code>.exe</code>) — sem código Python, sem configurar nada</li>
-        <li>Dá duplo-clique no <code>.exe</code> (se aparecer o SmartScreen: "Mais informações" → "Executar assim mesmo")</li>
-        <li>Vê a tela de login do "DOT-ON" (a empresa é identificada pelo login)</li>
-        <li>Login com e-mail/senha temporária recebida por e-mail</li>
-        <li>Sistema força troca de senha, e pronto: já está batendo ponto.</li>
+    <h2><?= icon('lightbulb', 18) ?>O que o funcionário recebe</h2>
+    <p class="lead">Ao acessar o link (ex.: <code>/app/install/m4b-cosmeticos</code>):</p>
+    <ol class="lista">
+        <li>Página com instruções e o nome da empresa em destaque.</li>
+        <li>Botão “Baixar DOT-ON-Agent.exe”.</li>
+        <li>Recebe <strong>apenas o executável</strong> (<code>.exe</code>): sem código Python, sem configurar nada.</li>
+        <li>Dá dois cliques no <code>.exe</code> (se aparecer o SmartScreen: “Mais informações” → “Executar assim mesmo”).</li>
+        <li>Vê a tela de login do DOT-ON (a empresa é identificada pelo login).</li>
+        <li>Entra com o e-mail e a senha temporária recebida por e-mail.</li>
+        <li>O sistema pede a troca de senha e pronto: já pode bater ponto.</li>
     </ol>
 </div>
 

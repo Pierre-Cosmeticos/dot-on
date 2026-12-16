@@ -2,6 +2,7 @@
 session_start();
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/icons.php';
 
 $erro = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -25,51 +26,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>SuperAdmin SyscomAI · Login</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="robots" content="noindex">
+<title>SuperAdmin · DOT-ON</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%232457f5' stroke-width='4.5'/><circle cx='16' cy='16' r='5' fill='%2319b36b'/></svg>">
+<link rel="preload" href="../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script>(function(){try{if(localStorage.getItem('dot-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
+<link rel="stylesheet" href="../assets/css/style.css">
 <style>
-* { margin:0; padding:0; box-sizing:border-box; }
-body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%); min-height:100vh; display:flex; align-items:center; justify-content:center; color:#e2e8f0; }
-.card { background:#1e293b; padding:36px 32px; border-radius:14px; box-shadow:0 24px 48px rgba(0,0,0,0.5); width:380px; border:1px solid #334155; }
-.brand { text-align:center; margin-bottom:24px; }
-.brand h1 { font-size:22px; color:#fff; margin-bottom:6px; }
-.brand .badge { background:#dc2626; color:#fff; padding:3px 10px; border-radius:4px; font-size:11px; letter-spacing:0.5px; }
-.brand p { color:#94a3b8; font-size:13px; margin-top:8px; }
-.field { margin-bottom:14px; }
-.field label { display:block; color:#cbd5e1; font-size:13px; margin-bottom:6px; }
-.field input { width:100%; background:#0f172a; border:1px solid #475569; color:#e2e8f0; padding:11px 14px; border-radius:8px; font-size:14px; }
-.field input:focus { outline:none; border-color:#dc2626; }
-.btn { width:100%; padding:12px; background:#dc2626; color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; margin-top:10px; }
-.btn:hover { background:#b91c1c; }
-.alert { padding:10px 14px; background:rgba(239,68,68,0.15); border:1px solid #ef4444; color:#fecaca; border-radius:8px; margin-bottom:16px; font-size:13px; }
-.footer { text-align:center; margin-top:18px; font-size:12px; color:#64748b; }
-.footer a { color:#94a3b8; text-decoration:none; }
+/* telas de acesso: complementos locais de .login-page/.login-box */
+.login-page{padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+.auth-wrap{width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center}
+.login-box{max-width:none}
+.login-box input{min-height:46px;font-size:16px}
+.login-box .btn-block{min-height:48px;font-size:15px;margin-top:4px}
+.login-box .alert{margin:0 0 16px}
+.login-box .alert .ic{margin-top:1px}
+.login-box label small{display:block;font-weight:400;color:var(--muted);margin-top:6px;font-size:12.5px}
+.voltar{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:13.5px;color:var(--muted);min-height:44px}
+.voltar .ic{transform:scaleX(-1)}
+
 </style>
 </head>
-<body>
-<div class="card">
-    <div class="brand">
-        <h1>🛡️ DOT-ON SuperAdmin</h1>
-        <span class="badge">SYSCOMAI</span>
-        <p>Painel restrito · acesso apenas para administradores SyscomAI</p>
-    </div>
-    <?php if ($erro): ?>
-        <div class="alert">⚠️ <?= htmlspecialchars($erro) ?></div>
-    <?php endif; ?>
+<body class="login-page">
+<div class="auth-wrap">
+<main class="login-box">
+    <div class="logo-big"><?= icon_logo(30) ?><span>DOT-ON</span><span class="tag" style="margin-left:auto"><?= icon('shield', 13) ?>Restrito</span></div>
+    <h2>SuperAdmin</h2>
+    <p class="sub">Acesso exclusivo da equipe SyscomAI. Cada entrada fica registrada no log de auditoria.</p>
+
+    <?php if ($erro): ?><div class="alert alert-erro" role="alert"><?= icon('alert', 18) ?><span><?= htmlspecialchars($erro) ?></span></div><?php endif; ?>
+
     <form method="post">
-        <div class="field">
-            <label>E-mail</label>
-            <input type="email" name="email" required autofocus placeholder="pierre@syscomai.com.br" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
-        </div>
-        <div class="field">
-            <label>Senha</label>
-            <input type="password" name="senha" required>
-        </div>
-        <button type="submit" class="btn">🔓 Entrar como SuperAdmin</button>
+        <label for="email">E-mail
+            <input type="email" id="email" name="email" required autofocus autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="voce@syscomai.com.br" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
+        </label>
+        <label for="senha">Senha
+            <input type="password" id="senha" name="senha" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block"><?= icon('certificado', 17) ?><span>Entrar como SuperAdmin</span></button>
     </form>
-    <div class="footer">
-        <a href="../">← voltar para o site</a>
-    </div>
+</main>
+<a class="voltar" href="../"><?= icon('arrow-right', 15) ?>Voltar ao site</a>
 </div>
 </body>
 </html>

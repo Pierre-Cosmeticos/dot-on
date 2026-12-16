@@ -1,5 +1,6 @@
 <?php
-$pagina = 'smtp'; $titulo = 'Configuração SMTP global';
+$pagina = 'smtp'; $titulo = 'E-mail do sistema (SMTP)';
+$subtitulo = 'Servidor que envia CRPs, boas-vindas e avisos de todas as empresas, e a fila de envio.';
 require_once __DIR__ . '/_layout.php';
 
 $pdo = db();
@@ -23,68 +24,73 @@ $fila_enviado = $pdo->query("SELECT COUNT(*) FROM dot_email_fila WHERE enviado=1
 $ultimos = $pdo->query("SELECT * FROM dot_email_fila ORDER BY id DESC LIMIT 20")->fetchAll();
 ?>
 
-<h1>📧 Configuração SMTP & Fila de E-mails</h1>
-
-<?php if ($msg): ?><div class="alert <?= strpos($msg,'✓')===0?'success':'error' ?>"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
+<?php if ($msg): ?><div class="alert <?= strpos($msg,'✓')===0 ? 'alert-ok' : 'alert-erro' ?>"><?= htmlspecialchars(preg_replace('/^[✓✗]\s*/u', '', $msg)) ?></div><?php endif; ?>
 
 <div class="cards">
-    <div class="card success">
-        <div class="label">📤 E-mails enviados</div>
-        <div class="value"><?= $fila_enviado ?></div>
+    <div class="card">
+        <div class="card-ic"><?= icon('send', 16) ?><span class="lbl">E-mails enviados</span></div>
+        <div class="num"><?= $fila_enviado ?></div>
     </div>
-    <div class="card warning">
-        <div class="label">⏳ Pendentes na fila</div>
-        <div class="value"><?= $fila_pendente ?></div>
+    <div class="card <?= $fila_pendente ? 'alert-card' : '' ?>">
+        <div class="card-ic"><?= icon('inbox', 16) ?><span class="lbl">Pendentes na fila</span></div>
+        <div class="num"><?= $fila_pendente ?></div>
     </div>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">⚙️ Configuração ativa</h2>
+    <h2><?= icon('config', 18) ?>Configuração ativa</h2>
     <?php if ($smtp): ?>
-        <table>
-            <tr><th style="width:200px;">Host</th><td><?= htmlspecialchars($smtp['host']) ?></td></tr>
-            <tr><th>Porta</th><td><?= htmlspecialchars($smtp['port']) ?></td></tr>
+        <div class="tbl-wrap">
+        <table class="tbl kv">
+            <tr><th>Host</th><td class="t"><?= htmlspecialchars($smtp['host']) ?></td></tr>
+            <tr><th>Porta</th><td class="t"><?= htmlspecialchars($smtp['port']) ?></td></tr>
             <tr><th>Usuário</th><td><?= htmlspecialchars($smtp['username']) ?></td></tr>
-            <tr><th>Senha</th><td>••••••••</td></tr>
+            <tr><th>Senha</th><td class="t">••••••••</td></tr>
             <tr><th>Criptografia</th><td><?= htmlspecialchars($smtp['encryption']) ?></td></tr>
-            <tr><th>From</th><td><?= htmlspecialchars($smtp['from_name'] . ' <' . $smtp['from_email'] . '>') ?></td></tr>
-            <tr><th>Status</th><td><?= $smtp['ativo']?'<span class="badge-pill active">ativo</span>':'<span class="badge-pill inactive">inativo</span>' ?></td></tr>
+            <tr><th>Remetente</th><td><?= htmlspecialchars($smtp['from_name'] . ' <' . $smtp['from_email'] . '>') ?></td></tr>
+            <tr><th>Status</th><td><?= $smtp['ativo']?'<span class="tag tag-aprovada">Ativo</span>':'<span class="tag tag-rejeitada">Inativo</span>' ?></td></tr>
         </table>
+        </div>
     <?php else: ?>
-        <div class="alert error">⚠️ Nenhuma configuração SMTP ativa.</div>
+        <div class="alert alert-erro"><?= icon('alert', 17) ?><span>Nenhuma configuração SMTP ativa. Os e-mails ficam parados na fila até um servidor ser configurado na tabela <code>dot_smtp_config</code>.</span></div>
     <?php endif; ?>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">🧪 Testar envio</h2>
-    <form method="post">
+    <h2><?= icon('mail', 18) ?>Testar envio</h2>
+    <form method="post" class="row-acoes">
         <?= csrf_field() ?>
         <input type="hidden" name="acao" value="testar">
-        <input type="email" name="destinatario" placeholder="seu@email.com.br" required style="width:300px;">
-        <button class="btn">📨 Enviar e-mail de teste</button>
+        <label class="field" style="margin:0;flex:1;min-width:240px;max-width:340px">Enviar para
+            <input type="email" name="destinatario" placeholder="seu@email.com.br" required>
+        </label>
+        <button class="btn btn-primary" style="align-self:flex-end"><?= icon('send', 16) ?>Enviar e-mail de teste</button>
     </form>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">📋 Últimos 20 e-mails na fila</h2>
-    <table>
+    <h2><?= icon('inbox', 18) ?>Últimos 20 e-mails da fila</h2>
+    <?php if ($ultimos): ?>
+    <div class="tbl-wrap">
+    <table class="tbl">
         <thead><tr><th>#</th><th>Para</th><th>Assunto</th><th>Status</th><th>Tentativas</th><th>Quando</th></tr></thead>
         <tbody>
         <?php foreach ($ultimos as $e): ?>
             <tr>
-                <td>#<?= $e['id'] ?></td>
+                <td class="t sec">#<?= $e['id'] ?></td>
                 <td><?= htmlspecialchars($e['para_email']) ?></td>
                 <td><?= htmlspecialchars(substr($e['assunto'], 0, 60)) ?></td>
-                <td><?= $e['enviado'] ? '<span class="badge-pill active">enviado</span>' : '<span class="badge-pill trial">pendente</span>' ?></td>
-                <td><?= $e['tentativas'] ?></td>
-                <td class="muted"><?= date('d/m H:i', strtotime($e['criado_em'])) ?></td>
+                <td><?= $e['enviado'] ? '<span class="tag tag-aprovada">Enviado</span>' : '<span class="tag tag-pendente">Pendente</span>' ?></td>
+                <td class="t"><?= $e['tentativas'] ?></td>
+                <td class="t sec"><?= date('d/m H:i', strtotime($e['criado_em'])) ?></td>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$ultimos): ?>
-            <tr><td colspan="6" style="text-align:center; padding:30px; color:#64748b;">Nenhum e-mail na fila ainda.</td></tr>
-        <?php endif; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state"><?= icon('inbox', 28) ?><h3>Fila vazia</h3><p>Os e-mails do sistema aparecem aqui assim que entram na fila de envio.</p></div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/_footer.php'; ?>

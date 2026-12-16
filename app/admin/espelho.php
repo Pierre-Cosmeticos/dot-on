@@ -1,5 +1,13 @@
 <?php
-$titulo = 'Espelho de Ponto'; $pagina = 'espelho';
+$titulo = 'Espelho de ponto'; $pagina = 'espelho';
+$subtitulo = 'O cartão de ponto do mês: batidas, horas trabalhadas e saldo de cada dia.';
+// Botão de impressão no topo. O espelho_pdf.php refaz as mesmas checagens de
+// empresa/perfil, então o link só repassa os parâmetros da URL.
+require_once __DIR__ . '/../includes/icons.php';
+$acoes_topo = '<a href="espelho_pdf.php?' . htmlspecialchars(http_build_query(array_filter([
+        'func' => (int)($_GET['func'] ?? 0) ?: null,
+        'mes'  => (string)($_GET['mes'] ?? date('Y-m')),
+    ]))) . '" class="btn btn-secondary" target="_blank" rel="noopener">' . icon('print', 16) . 'Imprimir / PDF</a>';
 require __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/banco_horas.php'; // apuração compartilhada (bh_apurar)
 
@@ -54,8 +62,49 @@ foreach ($sessoes as $s) $linhas[$s['data_ref']]['sessao'] = $s;
 foreach ($ap['dias'] as $d) $linhas[$d['data_ref']]['ap'] = $d;
 ksort($linhas);
 
-$cor_situacao = ['Falta'=>'#dc2626','Falta abonada'=>'#16a34a','Feriado'=>'#0d9488','Folga trab.'=>'#0284c7'];
+// ---- só apresentação ----
+$dsem    = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+$saldo   = fn(int $m) => ($m > 0 ? '+' : '') . fmt_minutos($m);          // sinal explícito, não depende só da cor
+$cls     = fn(int $m) => $m > 0 ? 'pos' : ($m < 0 ? 'neg' : 'zero');
+$sit_cls = ['Falta' => 'sit-falta', 'Falta abonada' => 'sit-abonada', 'Feriado' => 'sit-feriado', 'Folga trab.' => 'sit-folga'];
+$sit_rot = ['Folga trab.' => 'Folga trabalhada'];
+$st_rot  = ['aberta' => 'Em aberto', 'encerrada' => 'Encerrada'];
+$nome_func = $sessoes[0]['nome_completo'] ?? (array_column($funcs, 'nome_completo', 'id')[$func] ?? '');
+$hora    = fn($r) => $r ? '<time class="t">' . date('H:i', strtotime($r['momento'])) . '</time>' : '<span class="vazio">—</span>';
 ?>
+<style>
+.pos{color:var(--success)}.neg{color:var(--danger)}.zero{color:var(--muted)}
+.cards.esp{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.cards.esp .num{font-size:26px}
+.cards .card .num.pos{color:var(--success);font-weight:600}.cards .card .num.neg{color:var(--danger);font-weight:600}
+.cards .card.destaque{background:var(--subtle)}
+.cartao td,.cartao th{white-space:nowrap}
+.cartao thead tr:first-child th{border-bottom:1px solid var(--border)}
+.cartao th.grp{text-align:center;color:var(--heading);font-weight:600;letter-spacing:.01em}
+.cartao .r{text-align:right}
+.cartao td.r{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:13px}
+.cartao td.r time{font-size:13.5px;color:var(--heading)}
+.cartao .ini{border-left:1px solid var(--border)}
+.cartao .dia{font-family:var(--font-mono);font-size:13px;color:var(--heading)}
+.cartao .dia small{font-family:var(--font-sans);color:var(--muted);font-size:12px;margin-left:6px}
+.cartao tr.fds td{background:color-mix(in srgb,var(--subtle) 55%,transparent)}
+.cartao .vazio{color:var(--faint)}
+.cartao td.saldo{font-weight:600}
+.cartao td.extra{color:var(--primary);font-weight:600}
+.cartao td.ocioso{color:var(--warn);font-weight:600}
+.cartao td.zero{color:var(--muted);font-weight:400}
+.cartao td.sem{color:var(--muted);font-size:13px;text-align:center;font-style:italic}
+.cartao .tag{text-transform:none}
+.cartao .status{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.cartao .abono{display:block;font-size:12px;color:var(--muted);margin-top:3px;white-space:normal}
+.tag.sit-falta{color:var(--danger);background:var(--danger-soft);border-color:transparent}
+.tag.sit-abonada{color:var(--success);background:var(--success-soft);border-color:transparent}
+.tag.sit-feriado{color:var(--primary);background:var(--primary-soft);border-color:transparent}
+.tag.sit-folga{color:var(--primary)}
+.panel-head{flex-wrap:wrap}
+.panel-head .sub{color:var(--muted);font-size:13px}
+</style>
+
 <form method="get" class="form-inline">
     <label>Funcionário
         <select name="func">
@@ -65,68 +114,92 @@ $cor_situacao = ['Falta'=>'#dc2626','Falta abonada'=>'#16a34a','Feriado'=>'#0d94
         </select>
     </label>
     <label>Mês <input type="month" name="mes" value="<?= htmlspecialchars($mes) ?>"></label>
-    <button class="btn btn-primary">Gerar</button>
-    <a href="espelho_pdf.php?func=<?= $func ?>&mes=<?= $mes ?>" class="btn btn-secondary" target="_blank"><?= icon('print', 16) ?>Exportar PDF</a>
+    <button class="btn btn-primary"><?= icon('espelho', 16) ?>Gerar espelho</button>
 </form>
 
-<div class="cards">
+<div class="cards esp">
     <div class="card"><div class="num"><?= fmt_minutos($total_trab) ?></div><div class="lbl">Trabalhadas</div></div>
     <div class="card"><div class="num"><?= fmt_minutos($total_extra) ?></div><div class="lbl">Extras</div></div>
     <div class="card"><div class="num"><?= fmt_minutos($total_ocioso) ?></div><div class="lbl">Ociosas</div></div>
-    <div class="card"><div class="num" style="color:#16a34a"><?= fmt_minutos($ap['total_positivo']) ?></div><div class="lbl">Horas a favor</div></div>
-    <div class="card"><div class="num" style="color:#dc2626"><?= fmt_minutos($ap['total_negativo']) ?></div><div class="lbl">Horas em débito</div></div>
-    <div class="card"><div class="num" style="color:<?= $ap['saldo_periodo']>=0?'#16a34a':'#dc2626' ?>"><?= fmt_minutos($ap['saldo_periodo']) ?></div><div class="lbl">Saldo do mês</div></div>
+    <div class="card"><div class="num"><?= fmt_minutos($ap['total_positivo']) ?></div><div class="lbl">Horas a favor</div></div>
+    <div class="card"><div class="num"><?= fmt_minutos($ap['total_negativo']) ?></div><div class="lbl">Horas em débito</div></div>
+    <div class="card destaque"><div class="num <?= $cls($ap['saldo_periodo']) ?>"><?= $saldo($ap['saldo_periodo']) ?></div><div class="lbl">Saldo do mês</div></div>
     <div class="card"><div class="num"><?= count($sessoes) ?></div><div class="lbl">Dias trabalhados</div></div>
 </div>
 
 <div class="panel">
-    <table class="tbl espelho">
-        <thead><tr>
-            <th>Data</th><th>Entrada</th><th>Saída interv.</th><th>Retorno</th><th>Saída</th>
-            <th>Trab.</th><th>Ocioso</th><th>Extra</th><th>Saldo dia</th><th>Status</th>
-        </tr></thead>
+    <div class="panel-head">
+        <h2><?= icon('espelho', 18) ?>Cartão de ponto<?= $nome_func !== '' ? ' · ' . htmlspecialchars($nome_func) : '' ?></h2>
+        <span class="sub mono"><?= date('d/m/Y', strtotime($inicio)) ?> a <?= date('d/m/Y', strtotime($fim)) ?></span>
+    </div>
+    <?php if ($linhas): ?>
+    <div class="tbl-wrap">
+    <table class="tbl espelho cartao">
+        <thead>
+            <tr>
+                <th rowspan="2">Data</th>
+                <th colspan="4" class="grp ini">Batidas</th>
+                <th colspan="4" class="grp ini">Apuração do dia</th>
+                <th rowspan="2" class="ini">Status</th>
+            </tr>
+            <tr>
+                <th class="r ini">Entrada</th><th class="r">Saída interv.</th><th class="r">Retorno</th><th class="r">Saída</th>
+                <th class="r ini">Trabalhado</th><th class="r">Ocioso</th><th class="r">Extra</th><th class="r">Saldo</th>
+            </tr>
+        </thead>
         <tbody>
         <?php foreach ($linhas as $data_ref => $ln):
             $s  = $ln['sessao'] ?? null;
             $sd = $ln['ap'] ?? null;
+            $ts = strtotime($data_ref); $w = (int)date('w', $ts);
+            $sit = $sd['situacao'] ?? null;
         ?>
             <?php if ($s):
                 $b = $batidas_por_dia[$data_ref] ?? [];
                 $busca = fn($t) => current(array_filter($b, fn($x) => $x['tipo'] === $t));
             ?>
-            <tr>
-                <td><strong><?= date('d/m (D)', strtotime($data_ref)) ?></strong></td>
-                <td><?= ($r=$busca('entrada')) ? date('H:i', strtotime($r['momento'])) : '—' ?></td>
-                <td><?= ($r=$busca('saida_intervalo')) ? date('H:i', strtotime($r['momento'])) : '—' ?></td>
-                <td><?= ($r=$busca('retorno_intervalo')) ? date('H:i', strtotime($r['momento'])) : '—' ?></td>
-                <td><?= ($r=$busca('saida')) ? date('H:i', strtotime($r['momento'])) : '—' ?></td>
-                <td><?= fmt_minutos($s['minutos_trabalhados']) ?></td>
-                <td class="ocioso"><?= fmt_minutos($s['minutos_ociosos']) ?></td>
-                <td class="extra"><?= fmt_minutos($s['minutos_extras']) ?></td>
-                <td style="font-weight:600;color:<?= $sd ? ($sd['saldo']>=0?'#16a34a':'#dc2626') : 'inherit' ?>"><?= $sd ? fmt_minutos($sd['saldo']) : '—' ?></td>
-                <td><span class="tag tag-<?= $s['status'] ?>"><?= $s['status'] ?></span></td>
+            <tr class="<?= ($w === 0 || $w === 6) ? 'fds' : '' ?>">
+                <td class="dia"><?= date('d/m', $ts) ?><small><?= $dsem[$w] ?></small></td>
+                <td class="r ini"><?= $hora($busca('entrada')) ?></td>
+                <td class="r"><?= $hora($busca('saida_intervalo')) ?></td>
+                <td class="r"><?= $hora($busca('retorno_intervalo')) ?></td>
+                <td class="r"><?= $hora($busca('saida')) ?></td>
+                <td class="r ini"><?= fmt_minutos($s['minutos_trabalhados']) ?></td>
+                <td class="r <?= $s['minutos_ociosos'] > 0 ? 'ocioso' : 'zero' ?>"><?= fmt_minutos($s['minutos_ociosos']) ?></td>
+                <td class="r <?= $s['minutos_extras'] > 0 ? 'extra' : 'zero' ?>"><?= fmt_minutos($s['minutos_extras']) ?></td>
+                <td class="r saldo <?= $sd ? $cls($sd['saldo']) : '' ?>"><?= $sd ? $saldo($sd['saldo']) : '<span class="vazio">—</span>' ?></td>
+                <td class="ini"><span class="status">
+                    <span class="tag tag-<?= htmlspecialchars($s['status']) ?>"><?= $st_rot[$s['status']] ?? htmlspecialchars($s['status']) ?></span>
+                    <?php if ($sit && isset($sit_cls[$sit])): ?><span class="tag <?= $sit_cls[$sit] ?>"><?= htmlspecialchars($sit_rot[$sit] ?? $sit) ?></span><?php endif; ?>
+                </span></td>
             </tr>
             <?php else: // dia apurado sem batida: falta, falta abonada ou feriado ?>
-            <tr>
-                <td><strong><?= date('d/m (D)', strtotime($data_ref)) ?></strong></td>
-                <td colspan="4" style="color:var(--muted)">— sem batidas —</td>
-                <td><?= fmt_minutos($sd['minutos_trabalhados']) ?></td>
-                <td class="ocioso">—</td>
-                <td class="extra">—</td>
-                <td style="font-weight:600;color:<?= $sd['saldo']>=0?'#16a34a':'#dc2626' ?>"><?= fmt_minutos($sd['saldo']) ?></td>
-                <td>
-                    <span style="color:<?= $cor_situacao[$sd['situacao']] ?? '#64748b' ?>;font-weight:600"><?= $sd['situacao'] ?></span>
+            <tr class="<?= ($w === 0 || $w === 6) ? 'fds' : '' ?>">
+                <td class="dia"><?= date('d/m', $ts) ?><small><?= $dsem[$w] ?></small></td>
+                <td colspan="4" class="sem ini">sem batidas</td>
+                <td class="r ini"><?= fmt_minutos($sd['minutos_trabalhados']) ?></td>
+                <td class="r"><span class="vazio">—</span></td>
+                <td class="r"><span class="vazio">—</span></td>
+                <td class="r saldo <?= $cls($sd['saldo']) ?>"><?= $saldo($sd['saldo']) ?></td>
+                <td class="ini">
+                    <?php if (isset($sit_cls[$sit])): ?><span class="tag <?= $sit_cls[$sit] ?>"><?= htmlspecialchars($sit_rot[$sit] ?? $sit) ?></span><?php else: ?><span class="vazio"><?= htmlspecialchars((string)$sit) ?></span><?php endif; ?>
                     <?php if (!empty($sd['abono'])): ?>
-                        <div style="font-size:.72rem;color:var(--muted)" title="<?= htmlspecialchars($sd['abono']['motivo']) ?>"><?= htmlspecialchars(jus_label_tipo($sd['abono']['tipo'])) ?></div>
+                        <span class="abono" title="<?= htmlspecialchars($sd['abono']['motivo']) ?>"><?= htmlspecialchars(jus_label_tipo($sd['abono']['tipo'])) ?></span>
                     <?php endif; ?>
                 </td>
             </tr>
             <?php endif; ?>
-        <?php endforeach; if (!$linhas): ?>
-            <tr><td colspan="10" class="empty">Sem registros no período.</td></tr>
-        <?php endif; ?>
+        <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('espelho', 28) ?>
+        <h3>Sem registros neste mês</h3>
+        <p>Nenhuma batida, falta ou feriado apurado no período. Escolha outro mês ou outro funcionário acima.</p>
+    </div>
+    <?php endif; ?>
 </div>
 
 </main></body></html>

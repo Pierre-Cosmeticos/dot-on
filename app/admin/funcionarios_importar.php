@@ -1,10 +1,12 @@
 <?php
-$titulo = 'Importar Funcionários'; $pagina = 'funcionarios';
+$titulo = 'Importar funcionários'; $pagina = 'funcionarios';
+$subtitulo = 'Cadastre vários funcionários de uma vez a partir de uma planilha CSV ou XLSX.';
+$acoes_topo = '<a href="funcionarios.php" class="btn btn-secondary">Voltar para funcionários</a>';
 require __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/mailer.php';
 
 if (!in_array($user['perfil'], ['admin','rh','gestor'])) {
-    echo "<div class='alert alert-erro'>Acesso negado</div></main></body></html>";
+    echo "<div class='alert alert-erro'>Você não tem permissão para importar funcionários. Peça ao administrador da conta.</div></main></body></html>";
     exit;
 }
 
@@ -169,58 +171,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['confirmar'])) {
     $preview = []; // limpa
 }
 ?>
+<style>
+.imp-arquivo{display:flex;flex-direction:column;gap:12px;max-width:560px}
+.imp-arquivo input[type=file]{padding:14px;border:1.5px dashed var(--border-strong);border-radius:var(--r-md);background:var(--subtle);color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.imp-arquivo input[type=file]:focus-visible{outline:none;box-shadow:var(--focus)}
+.imp-arquivo .btn{align-self:flex-start}
+.imp-arquivo .field{margin:0}
+.panel-head .contagem,.sec{color:var(--muted)}
+.panel-head .contagem{font-size:13px}
+.imp-intro{color:var(--muted);margin-bottom:16px;max-width:75ch}
+.imp-modelo{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.imp-modelo p{color:var(--muted);font-size:13.5px;margin-bottom:10px}
+.imp-confirma{margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.imp-confirma label{display:flex;align-items:center;gap:8px;flex:1 1 320px;color:var(--text)}
+.alert details{margin-top:6px}
+.alert summary{cursor:pointer;font-weight:600}
+.alert details ul{margin:6px 0 0 18px}
+</style>
 
-<?php if ($msg): ?><div class="alert alert-ok"><?= $msg ?></div><?php endif; ?>
-<?php if ($erro): ?><div class="alert alert-erro"><?= $erro ?></div><?php endif; ?>
+<?php if ($msg): ?><div class="alert alert-ok"><div><?= $msg ?></div></div><?php endif; ?>
+<?php if ($erro): ?><div class="alert alert-erro"><div><?= $erro ?></div></div><?php endif; ?>
 
 <?php if (!$preview): ?>
 <div class="panel">
-<h2><?= icon('upload', 18) ?>Importar funcionários via planilha</h2>
-<p style="color:#64748b;margin-bottom:18px">Envie um arquivo <strong>CSV ou XLSX</strong> com as colunas: <code>nome, email, cpf, matricula</code> (cpf e matricula opcionais).</p>
+    <h2><?= icon('upload', 18) ?>Enviar planilha</h2>
+    <p class="imp-intro">Envie um arquivo <strong>CSV ou XLSX</strong> (até 2 MB) com as colunas <code>nome</code>, <code>email</code>, <code>cpf</code> e <code>matricula</code>.
+    Só nome e e-mail são obrigatórios. Antes de cadastrar, você confere a lista.</p>
 
-<form method="post" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:14px">
-<?= csrf_field() ?>
-<input type="file" name="arquivo" accept=".csv,.xlsx" required style="padding:12px;border:2px dashed #cbd5e1;border-radius:10px;background:#f8fafc;color:#334155">
-<button class="btn btn-primary"><?= icon('search', 16) ?>Analisar arquivo</button>
-</form>
+    <form method="post" enctype="multipart/form-data" class="imp-arquivo">
+        <?= csrf_field() ?>
+        <label class="field">Arquivo da planilha
+            <input type="file" name="arquivo" accept=".csv,.xlsx" required>
+        </label>
+        <button class="btn btn-primary"><?= icon('search', 16) ?>Analisar arquivo</button>
+    </form>
 
-<details style="margin-top:18px">
-<summary style="cursor:pointer;color:#1d4ed8;font-weight:600">Baixar modelo de planilha</summary>
-<p style="margin:10px 0;color:#64748b">Use este modelo para garantir o formato correto:</p>
-<a href="data:text/csv;base64,<?= base64_encode("nome,email,cpf,matricula\nMaria Silva,maria@empresa.com.br,12345678901,001\nJoão Souza,joao@empresa.com.br,23456789012,002\n") ?>" download="modelo_funcionarios.csv" class="btn btn-secondary"><?= icon('download', 16) ?>Baixar modelo_funcionarios.csv</a>
-</details>
+    <div class="imp-modelo">
+        <p>Não tem a planilha pronta? Baixe o modelo, preencha uma pessoa por linha e envie de volta.</p>
+        <a href="data:text/csv;base64,<?= base64_encode("nome,email,cpf,matricula\nMaria Silva,maria@empresa.com.br,12345678901,001\nJoão Souza,joao@empresa.com.br,23456789012,002\n") ?>" download="modelo_funcionarios.csv" class="btn btn-secondary"><?= icon('downloads', 16) ?>Baixar modelo_funcionarios.csv</a>
+    </div>
 </div>
 <?php else: ?>
 
 <div class="panel">
-<h2><?= icon('search', 18) ?>Pré-visualização: <?= count($preview) ?> funcionários encontrados</h2>
-<p style="color:#64748b;margin-bottom:14px">Confira os dados e clique em <strong>Importar</strong> para confirmar.</p>
+    <div class="panel-head">
+        <h2><?= icon('search', 18) ?>Confira antes de importar</h2>
+        <span class="mono contagem"><?= count($preview) ?> funcionário(s)</span>
+    </div>
+    <p class="imp-intro">Linhas sem nome ou com e-mail inválido foram ignoradas. Quem já tem cadastro com o mesmo e-mail é pulado na importação.</p>
 
-<table class="tbl">
-<thead><tr><th>#</th><th>Nome</th><th>E-mail</th><th>CPF</th><th>Matrícula</th></tr></thead>
-<tbody>
-<?php foreach ($preview as $i => $f): ?>
-<tr>
-<td><?= $i+1 ?></td>
-<td><?= htmlspecialchars($f['nome']) ?></td>
-<td><?= htmlspecialchars($f['email']) ?></td>
-<td><?= htmlspecialchars($f['cpf'] ?: '—') ?></td>
-<td><?= htmlspecialchars($f['matricula'] ?: 'auto') ?></td>
-</tr>
-<?php endforeach; ?>
-</tbody>
-</table>
+    <div class="tbl-wrap">
+    <table class="tbl">
+    <thead><tr><th>#</th><th>Nome</th><th>E-mail</th><th>CPF</th><th>Matrícula</th></tr></thead>
+    <tbody>
+    <?php foreach ($preview as $i => $f): ?>
+    <tr>
+    <td class="t"><?= $i+1 ?></td>
+    <td><?= htmlspecialchars($f['nome']) ?></td>
+    <td><?= htmlspecialchars($f['email']) ?></td>
+    <td class="t"><?= htmlspecialchars($f['cpf'] ?: '—') ?></td>
+    <td><?= $f['matricula'] !== '' ? '<code>' . htmlspecialchars($f['matricula']) . '</code>' : '<span class="sec">automática</span>' ?></td>
+    </tr>
+    <?php endforeach; ?>
+    </tbody>
+    </table>
+    </div>
 
-<form method="post" style="margin-top:18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-<?= csrf_field() ?>
-<input type="hidden" name="confirmar" value="1">
-<label style="display:flex;align-items:center;gap:6px;color:#334155">
-<input type="checkbox" name="enviar_email" value="1" checked>
-Enviar e-mail de boas-vindas com senha temporária para cada funcionário
-</label>
-<button class="btn btn-primary" type="submit" onclick="return confirm('Importar <?= count($preview) ?> funcionários?')"><?= icon('check', 16) ?>Confirmar Importação</button>
-<a href="funcionarios_importar.php" class="btn btn-secondary"><?= icon('x', 16) ?>Cancelar</a>
-</form>
+    <form method="post" class="imp-confirma">
+    <?= csrf_field() ?>
+    <input type="hidden" name="confirmar" value="1">
+    <label>
+    <input type="checkbox" name="enviar_email" value="1" checked>
+    Enviar e-mail de boas-vindas com senha temporária para cada funcionário
+    </label>
+    <button class="btn btn-primary" type="submit" onclick="return confirm('Importar <?= count($preview) ?> funcionários?')"><?= icon('check', 16) ?>Importar <?= count($preview) ?> funcionário(s)</button>
+    <a href="funcionarios_importar.php" class="btn btn-secondary"><?= icon('x', 16) ?>Cancelar</a>
+    </form>
 </div>
 
 <?php endif; ?>

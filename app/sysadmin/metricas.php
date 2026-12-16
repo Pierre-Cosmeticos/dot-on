@@ -1,5 +1,6 @@
 <?php
 $pagina = 'metricas'; $titulo = 'Métricas globais';
+$subtitulo = 'Crescimento e uso nos últimos 30 dias, somando todas as empresas.';
 require_once __DIR__ . '/_layout.php';
 
 $pdo = db();
@@ -31,68 +32,80 @@ $top_empresas = $pdo->query("
 ")->fetchAll();
 ?>
 
-<h1>📈 Métricas Globais SyscomAI</h1>
-
 <div class="cards">
-    <div class="card success">
-        <div class="label">Empresas (30d)</div>
-        <div class="value"><?= array_sum(array_column($crescimento,'qtd')) ?></div>
+    <div class="card">
+        <div class="card-ic"><?= icon('empresa', 16) ?><span class="lbl">Novas empresas (30 dias)</span></div>
+        <div class="num"><?= array_sum(array_column($crescimento,'qtd')) ?></div>
         <div class="sub">cadastros nos últimos 30 dias</div>
     </div>
-    <div class="card info">
-        <div class="label">Batidas (30d)</div>
-        <div class="value"><?= number_format(array_sum(array_column($batidas_dia,'qtd')), 0, ',', '.') ?></div>
+    <div class="card">
+        <div class="card-ic"><?= icon('batidas', 16) ?><span class="lbl">Batidas (30 dias)</span></div>
+        <div class="num"><?= number_format(array_sum(array_column($batidas_dia,'qtd')), 0, ',', '.') ?></div>
         <div class="sub">total nos últimos 30 dias</div>
     </div>
-    <div class="card warning">
-        <div class="label">Média batidas/dia</div>
-        <div class="value"><?= count($batidas_dia)?number_format(array_sum(array_column($batidas_dia,'qtd'))/max(1,count($batidas_dia)), 0):0 ?></div>
-        <div class="sub">considerando dias com atividade</div>
+    <div class="card">
+        <div class="card-ic"><?= icon('relatorios', 16) ?><span class="lbl">Média de batidas por dia</span></div>
+        <div class="num"><?= count($batidas_dia)?number_format(array_sum(array_column($batidas_dia,'qtd'))/max(1,count($batidas_dia)), 0):0 ?></div>
+        <div class="sub">só dias com atividade</div>
     </div>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">💳 Empresas por plano</h2>
-    <table>
-        <thead><tr><th>Plano</th><th>Quantidade</th></tr></thead>
+    <h2><?= icon('layout', 18) ?>Empresas por plano</h2>
+    <?php if ($por_plano): ?>
+    <div class="tbl-wrap">
+    <table class="tbl">
+        <thead><tr><th>Plano</th><th>Empresas</th></tr></thead>
         <tbody>
         <?php foreach ($por_plano as $p): ?>
-            <tr><td><span class="badge-pill <?= htmlspecialchars($p['plano']) ?>"><?= htmlspecialchars($p['plano']) ?></span></td><td><?= $p['qtd'] ?></td></tr>
+            <tr><td><span class="tag"><?= htmlspecialchars($p['plano']) ?></span></td><td class="t"><?= $p['qtd'] ?></td></tr>
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state"><?= icon('layout', 28) ?><h3>Sem empresas ainda</h3><p>A distribuição por plano aparece com o primeiro cadastro.</p></div>
+    <?php endif; ?>
 </div>
 
 <?php if ($por_setor): ?>
 <div class="panel">
-    <h2 style="margin-top:0;">🏭 Top setores</h2>
-    <table>
+    <h2><?= icon('empresa', 18) ?>Setores com mais empresas</h2>
+    <div class="tbl-wrap">
+    <table class="tbl">
         <thead><tr><th>Setor</th><th>Empresas</th></tr></thead>
         <tbody>
         <?php foreach ($por_setor as $s): ?>
-            <tr><td><?= htmlspecialchars($s['setor']) ?></td><td><?= $s['qtd'] ?></td></tr>
+            <tr><td><?= htmlspecialchars($s['setor']) ?></td><td class="t"><?= $s['qtd'] ?></td></tr>
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 </div>
 <?php endif; ?>
 
 <div class="panel">
-    <h2 style="margin-top:0;">🏆 Top 10 empresas mais ativas</h2>
-    <table>
-        <thead><tr><th>#</th><th>Empresa</th><th>Plano</th><th>Funcs</th><th>Batidas</th></tr></thead>
+    <h2><?= icon('batidas', 18) ?>As 10 empresas mais ativas</h2>
+    <?php if ($top_empresas): ?>
+    <div class="tbl-wrap">
+    <table class="tbl">
+        <thead><tr><th>#</th><th>Empresa</th><th>Plano</th><th>Funcionários</th><th>Batidas</th></tr></thead>
         <tbody>
         <?php foreach ($top_empresas as $e): ?>
             <tr>
-                <td>#<?= $e['id'] ?></td>
-                <td><a href="empresas.php?id=<?= $e['id'] ?>" style="color:#3b82f6;"><?= htmlspecialchars($e['nome_fantasia'] ?: $e['razao_social']) ?></a></td>
-                <td><span class="badge-pill <?= htmlspecialchars($e['plano']) ?>"><?= htmlspecialchars($e['plano']) ?></span></td>
-                <td><?= $e['total_users'] ?></td>
-                <td><?= number_format($e['total_batidas'], 0, ',', '.') ?></td>
+                <td class="t sec">#<?= $e['id'] ?></td>
+                <td><a href="empresas.php?id=<?= $e['id'] ?>"><?= htmlspecialchars($e['nome_fantasia'] ?: $e['razao_social']) ?></a></td>
+                <td><span class="tag"><?= htmlspecialchars($e['plano']) ?></span></td>
+                <td class="t"><?= $e['total_users'] ?></td>
+                <td class="t"><?= number_format($e['total_batidas'], 0, ',', '.') ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state"><?= icon('batidas', 28) ?><h3>Nenhuma atividade ainda</h3><p>O ranking aparece quando as empresas começarem a registrar batidas.</p></div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/_footer.php'; ?>

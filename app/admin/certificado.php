@@ -1,15 +1,19 @@
 <?php
-$titulo = 'Certificado Digital ICP-Brasil'; $pagina = 'certificado';
+$titulo = 'Certificado digital'; $pagina = 'certificado';
+$subtitulo = 'Certificado ICP-Brasil A1 que assina os arquivos AFD e AEJ entregues à fiscalização (Portaria MTP 671/2021).';
 require __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/repp.php';
 
 if (!in_array($user['perfil'], ['admin','rh'])) {
-    echo "<p>Acesso restrito.</p></main></body></html>"; exit;
+    echo '<div class="alert alert-erro">Só o administrador ou o RH podem gerenciar o certificado digital.</div></main></body></html>'; exit;
 }
 
 $msg = ''; $erro = '';
 $cert_dir = __DIR__ . '/../config/';
 $cert_filename = 'cert_empresa_' . $user['empresa_id'] . '.pfx';
+
+// Toda alteração do certificado exige token CSRF (remover e enviar).
+if ($_SERVER['REQUEST_METHOD'] === 'POST') csrf_check();
 
 // REMOVER certificado
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['remover'])) {
@@ -71,72 +75,97 @@ if ($tem_cert && $e['cert_validade']) {
     $dias_validade = (strtotime($e['cert_validade']) - time()) / 86400;
 }
 ?>
-<?php if ($msg): ?><div class="alert alert-ok"><?= $msg ?></div><?php endif; ?>
+<style>
+.cert-status{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start;padding:16px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--subtle);margin:4px 0 16px}
+.cert-status .item{min-width:0}
+.cert-status .item.largo{flex:1 1 260px}
+.cert-status .rot{font-size:12.5px;color:var(--muted);font-weight:600}
+.cert-status .val{margin-top:3px;color:var(--heading);font-weight:600;overflow-wrap:anywhere}
+.cert-status .val code{background:var(--card)}
+.cert-form{display:grid;gap:2px;max-width:520px}
+.cert-form .field input{width:100%}
+.cert-form input[type=file]{padding:10px;border:1.5px dashed var(--border-strong);border-radius:var(--r-md);background:var(--subtle);font-size:14px;cursor:pointer}
+.cert-nota{display:flex;gap:6px;align-items:flex-start;color:var(--muted);font-size:13px;margin:2px 0 14px}
+.cert-nota .ic{margin-top:2px}
+.cert-sub{margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--border);font-size:15px;display:flex;align-items:center;gap:8px}
+.cert-sub .ic{color:var(--muted)}
+.cert-lista{margin-left:20px;font-size:14px;line-height:1.75;max-width:80ch}
+.cert-lista li::marker{color:var(--faint)}
+.cert-intro{color:var(--muted);font-size:14px;margin-bottom:14px;max-width:75ch}
+</style>
+<?php if ($msg): ?><div class="alert alert-ok"><div><?= $msg ?></div></div><?php endif; ?>
 <?php if ($erro): ?><div class="alert alert-erro"><?= htmlspecialchars($erro) ?></div><?php endif; ?>
 
 <div class="panel">
-    <h2><?= icon('certificado', 18) ?>Certificado Digital ICP-Brasil (A1)</h2>
-    <p style="color:#6b7280;font-size:13px">
-        Usado para assinar digitalmente os arquivos AFD/AEJ conforme Portaria MTP 671/2021.
-        Aceita certificados <code>.pfx</code> ou <code>.p12</code> (formato PKCS#12).
-    </p>
+    <div class="panel-head">
+        <h2><?= icon('certificado', 18) ?>Certificado ICP-Brasil (A1)</h2>
+        <?php if ($tem_cert && $dias_validade !== null && $dias_validade >= 0): ?><span class="stamp"><?= icon('check', 13) ?>ICP-Brasil</span><?php endif; ?>
+    </div>
+    <p class="cert-intro">Aceita certificados <code>.pfx</code> ou <code>.p12</code> (formato PKCS#12).</p>
 
     <?php if ($tem_cert): ?>
-        <div class="alert alert-ok" style="margin:16px 0">
-            <b>Certificado instalado</b><br>
-            <b>Subject:</b> <code><?= htmlspecialchars($e['cert_subject']) ?></code><br>
-            <b>Válido até:</b> <?= date('d/m/Y', strtotime($e['cert_validade'])) ?>
-            <?php if ($dias_validade !== null): ?>
-                <?php if ($dias_validade < 0): ?>
-                    <span style="color:#dc2626;font-weight:bold">EXPIRADO há <?= abs((int)$dias_validade) ?> dias</span>
+        <div class="cert-status">
+            <div class="item">
+                <div class="rot">Situação</div>
+                <div class="val">
+                <?php if ($dias_validade === null): ?>
+                    <span class="tag tag-aprovada">Instalado</span>
+                <?php elseif ($dias_validade < 0): ?>
+                    <span class="tag tag-rejeitada">Expirado há <?= abs((int)$dias_validade) ?> dias</span>
                 <?php elseif ($dias_validade < 30): ?>
-                    <span style="color:#f59e0b;font-weight:bold">Expira em <?= (int)$dias_validade ?> dias</span>
+                    <span class="tag tag-pendente">Expira em <?= (int)$dias_validade ?> dias</span>
                 <?php else: ?>
-                    <span style="color:#16a34a">Válido (<?= (int)$dias_validade ?> dias restantes)</span>
+                    <span class="tag tag-aprovada">Válido · <?= (int)$dias_validade ?> dias restantes</span>
                 <?php endif; ?>
-            <?php endif; ?>
+                </div>
+            </div>
+            <div class="item">
+                <div class="rot">Válido até</div>
+                <div class="val mono"><?= date('d/m/Y', strtotime($e['cert_validade'])) ?></div>
+            </div>
+            <div class="item largo">
+                <div class="rot">Titular (subject)</div>
+                <div class="val"><code><?= htmlspecialchars($e['cert_subject']) ?></code></div>
+            </div>
         </div>
+        <?php if ($dias_validade !== null && $dias_validade < 30): ?>
+        <div class="alert <?= $dias_validade < 0 ? 'alert-erro' : 'alert-warn' ?>"><?= icon('alert', 17) ?><span><?= $dias_validade < 0
+            ? 'O certificado venceu. Os próximos AFD/AEJ saem sem assinatura ICP-Brasil até você enviar um certificado novo abaixo.'
+            : 'O certificado vence em breve. Renove com a sua certificadora e envie o novo arquivo abaixo.' ?></span></div>
+        <?php endif; ?>
         <form method="post" onsubmit="return confirm('Remover certificado? As próximas assinaturas voltarão a ser SHA-256 sem ICP-Brasil.')">
-            <button name="remover" value="1" class="btn btn-danger"><?= icon('trash', 16) ?>Remover certificado</button>
+            <?= csrf_field() ?>
+            <button name="remover" value="1" class="btn btn-secondary"><?= icon('trash', 16) ?>Remover certificado</button>
         </form>
-        <hr style="margin:20px 0;border:none;border-top:1px solid var(--border)">
-        <h3 style="font-size:15px;display:flex;align-items:center;gap:8px"><?= icon('upload', 17) ?>Substituir por outro certificado</h3>
+        <h3 class="cert-sub"><?= icon('upload', 17) ?>Substituir por outro certificado</h3>
     <?php else: ?>
-        <div class="alert alert-warn" style="background:#fef3c7;color:#854d0e;border-left:4px solid #f59e0b">
-            Sem certificado instalado. As batidas continuarão sendo registradas com hash SHA-256 íntegro,
-            mas os arquivos AFD/AEJ não terão assinatura ICP-Brasil.
-        </div>
+        <div class="alert alert-warn"><?= icon('alert', 17) ?><span>Nenhum certificado instalado. As batidas continuam sendo registradas com hash SHA-256 íntegro,
+            mas os arquivos AFD/AEJ não terão assinatura ICP-Brasil.</span></div>
+        <h3 class="cert-sub"><?= icon('upload', 17) ?>Enviar certificado</h3>
     <?php endif; ?>
 
-    <form method="post" enctype="multipart/form-data">
-        <label class="fld" style="display:block;margin-bottom:12px">
-            <span>Arquivo .pfx / .p12</span>
+    <form method="post" enctype="multipart/form-data" class="cert-form">
+        <?= csrf_field() ?>
+        <label class="field">Arquivo .pfx ou .p12
             <input type="file" name="pfx" accept=".pfx,.p12" required>
+            <small>Até 2 MB.</small>
         </label>
-        <label class="fld" style="display:block;margin-bottom:12px">
-            <span>Senha do certificado</span>
+        <label class="field">Senha do certificado
             <input type="password" name="senha" required autocomplete="new-password">
         </label>
-        <p style="font-size:11px;color:#6b7280;margin-bottom:12px;display:flex;align-items:center;gap:6px">
-            <?= icon('certificado', 14) ?><span>A senha é cifrada com AES-256-GCM antes de ser armazenada. Apenas o servidor consegue decifrar.</span>
-        </p>
-        <button class="btn btn-primary"><?= icon('upload', 17) ?>Enviar certificado</button>
+        <p class="cert-nota"><?= icon('certificado', 14) ?><span>A senha é cifrada com AES-256-GCM antes de ser guardada. Só o servidor consegue decifrá-la.</span></p>
+        <div><button class="btn btn-primary"><?= icon('upload', 17) ?>Enviar certificado</button></div>
     </form>
 </div>
 
 <div class="panel">
     <h2><?= icon('info', 18) ?>Sobre certificados ICP-Brasil</h2>
-    <ul style="margin-left:20px;font-size:14px;line-height:1.8">
-        <li><b>A1 (.pfx)</b>: arquivo digital, válido por 1 ano. Recomendado para servidores.</li>
-        <li><b>A3 (token/cartão)</b>: hardware físico, válido até 5 anos. Não suportado neste painel (requer cliente USB).</li>
+    <ul class="cert-lista">
+        <li><strong>A1 (.pfx)</strong>: arquivo digital, válido por 1 ano. É o tipo aceito aqui.</li>
+        <li><strong>A3 (token ou cartão)</strong>: hardware físico, válido até 5 anos. Não é suportado neste painel (exige leitor USB).</li>
         <li>O CN do certificado deve incluir o CNPJ da empresa no formato <code>NOME:CNPJ</code> (padrão e-CNPJ).</li>
-        <li>Emissores aceitos: Serasa, Certisign, AC SOLUTI, Valid, AC Caixa, AC Receita Federal, etc.</li>
+        <li>Emissores aceitos: Serasa, Certisign, AC SOLUTI, Valid, AC Caixa, AC Receita Federal, entre outros.</li>
     </ul>
 </div>
 
-<style>
-.fld { display:flex; flex-direction:column; font-size:12px; color:#6b7280; font-weight:600 }
-.fld input { padding:9px 12px; border:1px solid #e5e7eb; border-radius:6px; font-size:14px; margin-top:4px; color:#1f2937 }
-.alert-warn { padding:12px;border-radius:6px;font-size:14px }
-</style>
 </main></body></html>

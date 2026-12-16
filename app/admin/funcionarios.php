@@ -1,5 +1,10 @@
 <?php
 $titulo = 'Funcionários'; $pagina = 'funcionarios';
+require_once __DIR__ . '/../includes/icons.php';
+$subtitulo = 'Cadastre a equipe, ajuste perfis e escalas e controle quem tem acesso ao ponto.';
+$acoes_topo = '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    . '<a href="funcionarios_importar.php" class="btn btn-secondary">' . icon('upload', 16) . 'Importar planilha</a>'
+    . '<a href="#novo" class="btn btn-primary">' . icon('plus', 16) . 'Adicionar funcionário</a></div>';
 require __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/mailer.php';
 
@@ -267,6 +272,29 @@ if ($editar) {
 }
 $perfis_rotulo = ['funcionario'=>'Funcionário', 'gestor'=>'Gestor', 'rh'=>'RH', 'admin'=>'Admin'];
 ?>
+<style>
+/* Formulários dentro de painel: sem caixa dupla (o .panel já é a superfície). */
+.panel form.form-inline{background:none;border:0;box-shadow:none;padding:0;margin-bottom:0}
+.form-inline .opc{font-weight:400}
+.form-inline .grow{flex:2;min-width:220px}
+.form-inline .grow input{width:100%}
+.form-inline .chk{flex-direction:row;align-items:center;gap:8px;font-weight:500;color:var(--text);min-height:40px}
+.form-hint{display:flex;gap:6px;align-items:flex-start;color:var(--muted);font-size:13px;margin-top:12px}
+.form-hint .ic{margin-top:2px}
+.zona-perigo{margin-top:20px;padding:16px;border:1px solid color-mix(in srgb,var(--danger) 35%,transparent);background:color-mix(in srgb,var(--danger-soft) 45%,var(--card));border-radius:var(--r-md)}
+.zona-perigo h3{color:var(--danger);font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.zona-perigo p{font-size:13.5px;color:var(--muted);margin-bottom:8px;max-width:80ch}
+.zona-perigo p strong{color:var(--text)}
+.zona-perigo .alerta-hash{color:var(--danger)}
+.zona-perigo form{margin-top:12px}
+.tbl tr.inativo td{color:var(--muted)}
+.tbl .acoes{display:flex;gap:6px;justify-content:flex-end}
+.tbl .acoes form{display:inline}
+.tbl td.nowrap{white-space:nowrap}
+.tbl th.dir{text-align:right}
+.panel-head .contagem{color:var(--muted);font-size:13px}
+</style>
+
 <?php if ($msg): ?><div class="alert alert-ok"><?= $msg ?></div><?php endif; ?>
 <?php if ($erro): ?><div class="alert alert-erro"><?= htmlspecialchars($erro) ?></div><?php endif; ?>
 
@@ -275,7 +303,7 @@ $perfis_rotulo = ['funcionario'=>'Funcionário', 'gestor'=>'Gestor', 'rh'=>'RH',
     $perfis_opcoes = $user['perfil'] === 'admin' ? array_keys($perfis_rotulo) : ['funcionario'];
 ?>
 <div class="panel" id="editar">
-    <h2><?= icon('edit', 18) ?>Editar: <?= htmlspecialchars($editar['nome_completo']) ?></h2>
+    <h2><?= icon('edit', 18) ?>Editar <?= htmlspecialchars($editar['nome_completo']) ?></h2>
     <form method="post" class="form-inline">
         <?= csrf_field() ?>
         <input type="hidden" name="acao" value="editar">
@@ -283,15 +311,15 @@ $perfis_rotulo = ['funcionario'=>'Funcionário', 'gestor'=>'Gestor', 'rh'=>'RH',
         <label>Matrícula
             <input name="matricula" value="<?= htmlspecialchars($editar['matricula'] ?? '') ?>" required>
         </label>
-        <label style="flex:2">Nome completo
+        <label class="grow">Nome completo
             <input name="nome" value="<?= htmlspecialchars($editar['nome_completo']) ?>" required>
         </label>
-        <label style="flex:2">E-mail (login)
+        <label class="grow">E-mail de login
             <input name="email" type="email" value="<?= htmlspecialchars($editar['email']) ?>" required
                 <?= $user['perfil'] !== 'admin' ? 'readonly title="Somente o administrador altera o e-mail de login"' : '' ?>>
         </label>
         <label>CPF
-            <input name="cpf" value="<?= htmlspecialchars($editar['cpf'] ?? '') ?>" maxlength="14">
+            <input name="cpf" value="<?= htmlspecialchars($editar['cpf'] ?? '') ?>" maxlength="14" inputmode="numeric">
         </label>
         <label>Perfil
             <select name="perfil" <?= $eh_proprio ? 'disabled title="Você não pode alterar o próprio perfil"' : '' ?>>
@@ -309,34 +337,41 @@ $perfis_rotulo = ['funcionario'=>'Funcionário', 'gestor'=>'Gestor', 'rh'=>'RH',
             </select>
         </label>
         <?php endif; ?>
-        <button class="btn btn-primary"><?= icon('save', 16) ?> Salvar</button>
+        <button class="btn btn-primary"><?= icon('save', 16) ?>Salvar alterações</button>
         <a href="funcionarios.php" class="btn btn-secondary">Cancelar</a>
     </form>
+    <?php if ($user['perfil'] !== 'admin'): ?>
+    <p class="form-hint"><?= icon('info', 15) ?><span>Só o administrador da conta altera o e-mail de login e perfis de gestor, RH ou admin.</span></p>
+    <?php endif; ?>
 
     <?php if ($user['perfil'] === 'admin' && !$eh_proprio): ?>
-    <div style="margin-top:8px;padding:16px;border:1px solid var(--danger);border-radius:12px">
-        <h3 style="color:var(--danger);font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:6px"><?= icon('trash', 16) ?> Excluir permanentemente</h3>
-        <p style="font-size:.85rem;color:var(--muted);margin-bottom:10px">
+    <div class="zona-perigo">
+        <h3><?= icon('trash', 16) ?>Excluir permanentemente</h3>
+        <p>
             Apaga o usuário <strong>e todo o histórico dele</strong>: batidas, comprovantes (CRP), espelho/banco de horas,
             horas extras, justificativas e anexos. <strong>Não pode ser desfeito</strong> e as batidas somem do AFD/AEJ.
-            <?php if ($qtd_batidas): ?>
-            <br><strong style="color:var(--danger)">Este usuário tem <?= $qtd_batidas ?> batida(s).</strong>
+        </p>
+        <?php if ($qtd_batidas): ?>
+        <p>
+            <strong class="alerta-hash">Este usuário tem <?= $qtd_batidas ?> batida(s).</strong>
             Apagá-las quebra a cadeia de integridade (REP-P) da empresa: a Auditoria Fiscal passará a acusar
             divergência de hash nas batidas registradas depois delas, inclusive de outros funcionários.
-            <?php endif; ?>
-            <br>A Portaria 671 exige guardar os registros de ponto por 5 anos — para quem saiu da empresa, prefira
+        </p>
+        <?php endif; ?>
+        <p>
+            A Portaria 671 exige guardar os registros de ponto por 5 anos. Para quem saiu da empresa, prefira
             <strong>Desativar</strong>, que bloqueia o acesso e mantém o histórico. Use a exclusão para cadastros
             feitos por engano ou duplicados.
         </p>
-        <form method="post" class="form-inline" style="margin-bottom:0"
+        <form method="post" class="form-inline"
               onsubmit="return confirm('Excluir permanentemente este usuário e todo o histórico? Esta ação não pode ser desfeita.')">
             <?= csrf_field() ?>
             <input type="hidden" name="acao" value="excluir">
             <input type="hidden" name="user_id" value="<?= (int)$editar['id'] ?>">
-            <label style="flex:2">Para confirmar, digite o e-mail <code><?= htmlspecialchars($editar['email']) ?></code>
+            <label class="grow"><span>Para confirmar, digite o e-mail <code><?= htmlspecialchars($editar['email']) ?></code></span>
                 <input name="confirmar_email" autocomplete="off" required>
             </label>
-            <button class="btn btn-danger"><?= icon('trash', 16) ?> Excluir permanentemente</button>
+            <button class="btn btn-danger"><?= icon('trash', 16) ?>Excluir permanentemente</button>
         </form>
     </div>
     <?php endif; ?>
@@ -344,72 +379,94 @@ $perfis_rotulo = ['funcionario'=>'Funcionário', 'gestor'=>'Gestor', 'rh'=>'RH',
 <?php endif; ?>
 
 <?php if (in_array($user['perfil'], ['admin','rh','gestor'])): ?>
-<div class="panel">
+<div class="panel" id="novo">
     <h2><?= icon('plus', 18) ?>Adicionar funcionário</h2>
     <form method="post" class="form-inline">
         <?= csrf_field() ?>
-        <input name="matricula" placeholder="Matrícula (opcional)">
-        <input name="nome" placeholder="Nome completo" required style="flex:2">
-        <input name="email" type="email" placeholder="E-mail" required style="flex:2">
-        <input name="cpf" placeholder="CPF (opcional)" maxlength="14">
-        <select name="perfil">
-            <option value="funcionario">Funcionário</option>
-            <option value="gestor">Gestor</option>
-            <option value="rh">RH</option>
-        </select>
-        <label style="display:flex;align-items:center;gap:6px;font-size:.85rem;color:#94a3b8">
-            <input type="checkbox" name="enviar_email" value="1" checked>
-            Enviar e-mail
+        <label><span>Matrícula <span class="opc">(opcional)</span></span>
+            <input name="matricula" placeholder="Gerada se vazia">
         </label>
-        <button class="btn btn-primary">Adicionar</button>
+        <label class="grow">Nome completo
+            <input name="nome" required autocomplete="off">
+        </label>
+        <label class="grow">E-mail
+            <input name="email" type="email" required placeholder="nome@empresa.com.br" autocomplete="off">
+        </label>
+        <label><span>CPF <span class="opc">(opcional)</span></span>
+            <input name="cpf" maxlength="14" inputmode="numeric" placeholder="000.000.000-00">
+        </label>
+        <label>Perfil
+            <select name="perfil">
+                <option value="funcionario">Funcionário</option>
+                <option value="gestor">Gestor</option>
+                <option value="rh">RH</option>
+            </select>
+        </label>
+        <label class="chk">
+            <input type="checkbox" name="enviar_email" value="1" checked>
+            Enviar e-mail de boas-vindas
+        </label>
+        <button class="btn btn-primary"><?= icon('plus', 16) ?>Adicionar</button>
     </form>
-    <p style="margin-top:10px;font-size:.85rem;color:#64748b;display:flex;align-items:center;gap:6px">
-    <?= icon('lightbulb', 15) ?><span><strong>Importar em lote:</strong> Para adicionar vários funcionários de uma vez,
-    <a href="funcionarios_importar.php">use o importador de planilha CSV/XLSX</a>.</span>
-    </p>
+    <p class="form-hint"><?= icon('info', 15) ?><span>O funcionário recebe uma senha temporária e troca no primeiro acesso. Sem o e-mail, a senha aparece aqui uma única vez.
+    Tem muita gente para cadastrar? <a href="funcionarios_importar.php">Importe uma planilha CSV ou XLSX</a>.</span></p>
 </div>
 <?php endif; ?>
 
 <div class="panel">
-    <h2><?= icon('funcionarios', 18) ?>Funcionários da <?= htmlspecialchars($empresa['nome_fantasia'] ?: $empresa['razao_social']) ?> (<?= count($lista) ?>)</h2>
+    <div class="panel-head">
+        <h2><?= icon('funcionarios', 18) ?>Equipe da <?= htmlspecialchars($empresa['nome_fantasia'] ?: $empresa['razao_social']) ?></h2>
+        <span class="mono contagem"><?= count($lista) ?> cadastrado(s)</span>
+    </div>
+    <?php if ($lista): ?>
+    <div class="tbl-wrap">
     <table class="tbl">
-        <thead><tr><th>Mat.</th><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Último login</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Matrícula</th><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Último login</th><th class="dir">Ações</th></tr></thead>
         <tbody>
         <?php foreach ($lista as $u): ?>
-            <tr style="<?= $u['ativo']?'':'opacity:.55' ?>">
+            <tr class="<?= $u['ativo'] ? '' : 'inativo' ?>">
                 <td><code><?= htmlspecialchars($u['matricula']) ?></code></td>
                 <td><?= htmlspecialchars($u['nome_completo']) ?>
-                    <?php if ($u['precisa_trocar_senha']): ?><span class="tag" style="background:#fef3c7;color:#92400e;font-size:.7rem">1º login</span><?php endif; ?>
+                    <?php if ($u['precisa_trocar_senha']): ?> <span class="tag tag-pendente" title="Ainda não trocou a senha temporária">1º acesso</span><?php endif; ?>
                 </td>
                 <td><?= htmlspecialchars($u['email']) ?></td>
-                <td><span class="tag"><?= $u['perfil'] ?></span></td>
-                <td><?= $u['ativo'] ? '<span style="color:#10b981">●</span> Ativo' : '<span style="color:#94a3b8">●</span> Inativo' ?></td>
-                <td><?= $u['ultimo_login'] ? date('d/m H:i', strtotime($u['ultimo_login'])) : '—' ?></td>
-                <td style="display:flex;gap:6px">
+                <td><span class="tag"><?= htmlspecialchars($perfis_rotulo[$u['perfil']] ?? $u['perfil']) ?></span></td>
+                <td><?= $u['ativo'] ? '<span class="tag tag-aprovada">Ativo</span>' : '<span class="tag tag-encerrada">Inativo</span>' ?></td>
+                <td class="t nowrap"><?= $u['ultimo_login'] ? date('d/m H:i', strtotime($u['ultimo_login'])) : '—' ?></td>
+                <td>
+                    <div class="acoes">
                     <?php if (in_array($user['perfil'], ['admin','rh','gestor'])): ?>
                     <?php if (pode_gerir_alvo($user, $u)): ?>
-                    <a href="funcionarios.php?editar=<?= (int)$u['id'] ?>#editar" class="btn btn-secondary btn-sm" title="Editar<?= $user['perfil'] === 'admin' ? ' / excluir' : '' ?>"><?= icon('edit', 16) ?></a>
+                    <a href="funcionarios.php?editar=<?= (int)$u['id'] ?>#editar" class="btn btn-secondary btn-sm" title="Editar<?= $user['perfil'] === 'admin' ? ' / excluir' : '' ?>" aria-label="Editar <?= htmlspecialchars($u['nome_completo']) ?>"><?= icon('edit', 16) ?></a>
                     <?php endif; ?>
-                    <form method="post" style="display:inline" onsubmit="return confirm('Gerar nova senha temporária e enviar e-mail?')">
+                    <form method="post" onsubmit="return confirm('Gerar nova senha temporária e enviar e-mail?')">
                         <?= csrf_field() ?>
                         <input type="hidden" name="acao" value="reenviar">
                         <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                        <button class="btn btn-secondary btn-sm" title="Reenviar credenciais"><?= icon('send', 16) ?></button>
+                        <button class="btn btn-secondary btn-sm" title="Reenviar credenciais" aria-label="Reenviar credenciais para <?= htmlspecialchars($u['nome_completo']) ?>"><?= icon('send', 16) ?></button>
                     </form>
-                    <form method="post" style="display:inline">
+                    <form method="post">
                         <?= csrf_field() ?>
                         <input type="hidden" name="acao" value="<?= $u['ativo']?'desativar':'ativar' ?>">
                         <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                        <button class="btn btn-secondary btn-sm" title="<?= $u['ativo']?'Desativar':'Ativar' ?>"><?= $u['ativo'] ? icon('power',16) : icon('check',16) ?></button>
+                        <button class="btn btn-secondary btn-sm" title="<?= $u['ativo']?'Desativar':'Ativar' ?>" aria-label="<?= ($u['ativo']?'Desativar ':'Ativar ') . htmlspecialchars($u['nome_completo']) ?>"><?= $u['ativo'] ? icon('power',16) : icon('check',16) ?></button>
                     </form>
                     <?php endif; ?>
+                    </div>
                 </td>
             </tr>
-        <?php endforeach; if (!$lista): ?>
-            <tr><td colspan="7" class="empty">Nenhum funcionário cadastrado ainda. Use o formulário acima ou <a href="funcionarios_importar.php">importe uma planilha</a>.</td></tr>
-        <?php endif; ?>
+        <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('funcionarios', 28) ?>
+        <h3>Nenhum funcionário cadastrado ainda</h3>
+        <p>Cadastre a equipe no formulário acima ou importe uma planilha. Cada pessoa recebe o acesso por e-mail.</p>
+        <p style="margin-top:14px"><a class="btn btn-secondary" href="funcionarios_importar.php"><?= icon('upload', 16) ?>Importar planilha</a></p>
+    </div>
+    <?php endif; ?>
 </div>
 
 </main></body></html>

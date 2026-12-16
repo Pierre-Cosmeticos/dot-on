@@ -1,5 +1,6 @@
 <?php
 $pagina = 'faturamento'; $titulo = 'Faturamento';
+$subtitulo = 'Receita recorrente, gateway Asaas, webhook e status das assinaturas.';
 require_once __DIR__ . '/_layout.php';
 require_once __DIR__ . '/../includes/billing.php';
 
@@ -69,9 +70,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // GET leve — valida a credencial SEM criar nenhum dado no Asaas.
                 $cli->validarCredencial();
                 $amb = (billing_config()['ambiente'] ?? 'sandbox') === 'production' ? 'Produção' : 'Sandbox';
-                $msg = "✓ Conexão com o Asaas OK ({$amb}) — credencial válida."; $msg_tipo = 'success';
+                $msg = "Conexão com o Asaas OK ({$amb}): credencial válida."; $msg_tipo = 'success';
             } catch (AsaasException $e) {
-                $msg = '✗ Falha: ' . $e->getMessage() . ' (confira a chave e se o ambiente bate com ela).';
+                $msg = 'Falha na conexão: ' . $e->getMessage() . ' (confira a chave e se o ambiente bate com ela).';
                 $msg_tipo = 'error';
             }
         }
@@ -96,155 +97,161 @@ $brl = fn($v) => 'R$ ' . number_format((float)$v, 2, ',', '.');
 $webhook_url = rtrim((require __DIR__ . '/../config/app.php')['base_url'], '/') . '/api/asaas_webhook.php';
 ?>
 
-<h1>💰 Faturamento (Asaas)</h1>
-
-<?php if ($msg): ?><div class="alert <?= $msg_tipo ?>"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
+<?php if ($msg): ?><div class="alert <?= $msg_tipo === 'success' ? 'alert-ok' : 'alert-erro' ?>"><?= htmlspecialchars($msg) ?></div><?php endif; ?>
 
 <?php if ($configurado && empty($cfg['webhook_token'])): ?>
-<div class="alert error">
-    🔔 O <strong>token do webhook</strong> não está definido — o webhook recusa todos os avisos do Asaas
-    até ele ser configurado. Gere um token abaixo e cadastre o mesmo valor no Asaas.
+<div class="notice erro" role="status">
+    <span><?= icon('alert', 17) ?>O <strong>token do webhook</strong> não está definido, então o webhook recusa todos os avisos do Asaas.
+    Gere um token abaixo e cadastre o mesmo valor no Asaas.</span>
 </div>
 <?php endif; ?>
 
 <?php if (!$configurado): ?>
-<div class="alert info">
-    ⚙️ O gateway ainda não está configurado. Preencha a <strong>chave de API do Asaas</strong> abaixo para
-    ativar as cobranças. Em ambiente <em>sandbox</em> nada é cobrado de verdade — ideal para testar.
+<div class="notice info" role="status">
+    <span><?= icon('info', 17) ?>O gateway ainda não está configurado. Preencha a <strong>chave de API do Asaas</strong> abaixo para
+    ativar as cobranças. No ambiente <em>sandbox</em> nada é cobrado de verdade.</span>
 </div>
 <?php endif; ?>
 
 <div class="cards">
-    <div class="card success">
-        <div class="label">MRR (receita recorrente)</div>
-        <div class="value"><?= $brl($mrr) ?></div>
-        <div class="sub"><?= count($ativas) ?> assinaturas ativas</div>
-    </div>
-    <div class="card info">
-        <div class="label">Recebido no mês</div>
-        <div class="value"><?= $brl($recebido_mes) ?></div>
-    </div>
-    <div class="card warning">
-        <div class="label">Inadimplentes</div>
-        <div class="value"><?= count($overdue) ?></div>
+    <div class="card">
+        <div class="card-ic"><?= icon('relatorios', 16) ?><span class="lbl">MRR (receita recorrente)</span></div>
+        <div class="num"><?= $brl($mrr) ?></div>
+        <div class="sub"><?= count($ativas) ?> assinatura(s) ativa(s)</div>
     </div>
     <div class="card">
-        <div class="label">Plano único</div>
-        <div class="value"><?= $brl($cfg['valor_plano']) ?><span style="font-size:13px;color:#94a3b8;">/mês</span></div>
-        <div class="sub"><?= htmlspecialchars($cfg['plano_nome']) ?></div>
+        <div class="card-ic"><?= icon('wallet', 16) ?><span class="lbl">Recebido no mês</span></div>
+        <div class="num"><?= $brl($recebido_mes) ?></div>
+    </div>
+    <div class="card <?= count($overdue) ? 'alert-card' : '' ?>">
+        <div class="card-ic"><?= icon('alert', 16) ?><span class="lbl">Inadimplentes</span></div>
+        <div class="num"><?= count($overdue) ?></div>
+    </div>
+    <div class="card">
+        <div class="card-ic"><?= icon('layout', 16) ?><span class="lbl">Plano único</span></div>
+        <div class="num"><?= $brl($cfg['valor_plano']) ?></div>
+        <div class="sub">por mês · <?= htmlspecialchars($cfg['plano_nome']) ?></div>
     </div>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">⚙️ Configuração do gateway</h2>
+    <h2><?= icon('config', 18) ?>Configuração do gateway</h2>
     <form method="post">
         <?= csrf_field() ?>
         <input type="hidden" name="acao" value="salvar_config">
-        <table>
-            <tr>
-                <th style="width:220px;">Ambiente</th>
-                <td>
-                    <select name="ambiente">
-                        <option value="sandbox" <?= ($cfg['ambiente']??'')==='sandbox'?'selected':'' ?>>Sandbox (testes)</option>
-                        <option value="production" <?= ($cfg['ambiente']??'')==='production'?'selected':'' ?>>Produção (cobra de verdade)</option>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <th>Chave da API (access_token)</th>
-                <td><input type="text" name="api_key" style="width:100%;max-width:520px;" autocomplete="off"
-                    placeholder="<?= $configurado ? '•••••••• (deixe em branco para manter)' : '$aact_...' ?>"></td>
-            </tr>
-            <tr>
-                <th>Valor do plano (mensal)</th>
-                <td>R$ <input type="text" name="valor_plano" value="<?= number_format((float)$cfg['valor_plano'],2,',','.') ?>" style="width:120px;"></td>
-            </tr>
-            <tr>
-                <th>Nome do plano</th>
-                <td><input type="text" name="plano_nome" value="<?= htmlspecialchars($cfg['plano_nome']) ?>" style="width:100%;max-width:360px;"></td>
-            </tr>
-            <tr>
-                <th>Dias de trial</th>
-                <td><input type="number" name="dias_trial" value="<?= (int)$cfg['dias_trial'] ?>" min="0" max="365" style="width:90px;"> dias grátis no cadastro</td>
-            </tr>
-        </table>
-        <div style="margin-top:16px;">
-            <button class="btn btn-success" type="submit">💾 Salvar configuração</button>
+        <label class="cfg-row">
+            <span><strong>Ambiente</strong><small>Sandbox não cobra de verdade. Produção cobra os clientes.</small></span>
+            <select name="ambiente">
+                <option value="sandbox" <?= ($cfg['ambiente']??'')==='sandbox'?'selected':'' ?>>Sandbox (testes)</option>
+                <option value="production" <?= ($cfg['ambiente']??'')==='production'?'selected':'' ?>>Produção (cobra de verdade)</option>
+            </select>
+        </label>
+        <label class="cfg-row">
+            <span><strong>Chave da API (access_token)</strong><small><?= $configurado ? 'Já configurada. Deixe em branco para manter a atual.' : 'Copie do painel do Asaas, em Integrações.' ?></small></span>
+            <input type="text" name="api_key" autocomplete="off" style="width:min(100%,360px)"
+                placeholder="<?= $configurado ? '•••••••• (deixe em branco para manter)' : '$aact_...' ?>">
+        </label>
+        <label class="cfg-row">
+            <span><strong>Valor do plano (R$ por mês)</strong><small>Vale para novas assinaturas.</small></span>
+            <input type="text" name="valor_plano" inputmode="decimal" value="<?= number_format((float)$cfg['valor_plano'],2,',','.') ?>">
+        </label>
+        <label class="cfg-row">
+            <span><strong>Nome do plano</strong><small>Aparece na página de assinatura do gestor e na cobrança.</small></span>
+            <input type="text" name="plano_nome" value="<?= htmlspecialchars($cfg['plano_nome']) ?>">
+        </label>
+        <label class="cfg-row">
+            <span><strong>Dias de teste grátis</strong><small>Concedidos no cadastro de cada nova empresa.</small></span>
+            <input type="number" name="dias_trial" value="<?= (int)$cfg['dias_trial'] ?>" min="0" max="365">
+        </label>
+        <div class="row-acoes" style="margin-top:16px">
+            <button class="btn btn-primary" type="submit"><?= icon('save', 16) ?>Salvar configuração</button>
         </div>
     </form>
 
-    <form method="post" style="display:inline-block;margin-top:10px;">
-        <?= csrf_field() ?>
-        <input type="hidden" name="acao" value="testar">
-        <button class="btn btn-outline" type="submit">🔌 Testar conexão</button>
-    </form>
-    <form method="post" style="display:inline-block;margin-top:10px;margin-left:6px;">
-        <?= csrf_field() ?>
-        <input type="hidden" name="acao" value="sincronizar">
-        <button class="btn btn-outline" type="submit" title="Consulta o Asaas e corrige o status de todas as assinaturas (o mesmo que o cron diário faz)">🔄 Sincronizar agora</button>
-    </form>
+    <div class="row-acoes" style="margin-top:12px">
+        <form method="post">
+            <?= csrf_field() ?>
+            <input type="hidden" name="acao" value="testar">
+            <button class="btn btn-secondary" type="submit"><?= icon('power', 16) ?>Testar conexão</button>
+        </form>
+        <form method="post">
+            <?= csrf_field() ?>
+            <input type="hidden" name="acao" value="sincronizar">
+            <button class="btn btn-secondary" type="submit" title="Consulta o Asaas e corrige o status de todas as assinaturas (o mesmo que o cron diário faz)"><?= icon('batidas', 16) ?>Sincronizar agora</button>
+        </form>
+    </div>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">🔔 Webhook</h2>
-    <p style="color:#cbd5e1;line-height:1.7;">
-        No painel do Asaas → <em>Integrações → Webhooks</em>, cadastre a URL abaixo e o token de autenticação.
-        O Asaas notificará automaticamente cada pagamento confirmado, vencido ou estornado.
+    <h2><?= icon('send', 18) ?>Webhook</h2>
+    <p class="lead">
+        No painel do Asaas, em <em>Integrações → Webhooks</em>, cadastre a URL abaixo e o token de autenticação.
+        O Asaas avisa automaticamente cada pagamento confirmado, vencido ou estornado.
     </p>
-    <table>
-        <tr><th style="width:220px;">URL do webhook</th><td><code><?= htmlspecialchars($webhook_url) ?></code></td></tr>
+    <div class="tbl-wrap">
+    <table class="tbl kv">
+        <tr><th>URL do webhook</th><td><span class="code-pill"><?= htmlspecialchars($webhook_url) ?></span></td></tr>
         <tr><th>Token de autenticação</th>
             <td>
-                <?php if (!empty($cfg['webhook_token'])): ?>
-                    <code><?= htmlspecialchars($cfg['webhook_token']) ?></code>
-                <?php else: ?>
-                    <span class="muted">não definido</span>
-                <?php endif; ?>
-                <form method="post" style="display:inline-block;margin-left:10px;">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="acao" value="gerar_token">
-                    <button class="btn btn-sm btn-outline" type="submit">🔁 Gerar novo token</button>
-                </form>
-                <div style="margin-top:10px;">
-                    <form method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <div class="row-acoes">
+                    <?php if (!empty($cfg['webhook_token'])): ?>
+                        <span class="code-pill"><?= htmlspecialchars($cfg['webhook_token']) ?></span>
+                    <?php else: ?>
+                        <span class="tag tag-rejeitada">Não definido</span>
+                    <?php endif; ?>
+                    <form method="post">
                         <?= csrf_field() ?>
-                        <input type="hidden" name="acao" value="salvar_token">
-                        <input type="text" name="webhook_token" autocomplete="off" style="width:100%;max-width:420px;"
-                               placeholder="colar aqui o token definido no Asaas (ex.: whsec_...)">
-                        <button class="btn btn-sm btn-outline" type="submit">💾 Salvar token do Asaas</button>
+                        <input type="hidden" name="acao" value="gerar_token">
+                        <button class="btn btn-sm btn-secondary" type="submit"><?= icon('key', 15) ?>Gerar novo token</button>
                     </form>
-                    <p class="muted" style="margin-top:6px;font-size:12px;">
-                        Use isto se o token vier do Asaas. Ele precisa ser <strong>idêntico</strong> ao
-                        campo “Token de autenticação” do webhook no Asaas — senão o webhook responde 401.
-                    </p>
                 </div>
+                <form method="post" class="row-acoes" style="margin-top:12px">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="acao" value="salvar_token">
+                    <label class="sr-only" for="wh-token">Token definido no Asaas</label>
+                    <input type="text" id="wh-token" name="webhook_token" autocomplete="off" style="flex:1;min-width:220px;max-width:420px"
+                           placeholder="Cole o token definido no Asaas (ex.: whsec_...)">
+                    <button class="btn btn-sm btn-secondary" type="submit"><?= icon('save', 15) ?>Salvar token do Asaas</button>
+                </form>
+                <p class="nota">
+                    Use isto se o token vier do Asaas. Ele precisa ser <strong>idêntico</strong> ao
+                    campo “Token de autenticação” do webhook no Asaas; se não for, o webhook responde 401.
+                </p>
             </td>
         </tr>
     </table>
+    </div>
 </div>
 
 <div class="panel">
-    <h2 style="margin-top:0;">📄 Assinaturas</h2>
-    <table>
-        <thead><tr><th>Empresa</th><th>Status</th><th>Valor</th><th>Próx. vencimento</th><th>Pago até</th><th>Ambiente</th><th>Subscription ID</th></tr></thead>
+    <h2><?= icon('justificativas', 18) ?>Assinaturas</h2>
+    <?php if ($assinaturas): ?>
+    <div class="tbl-wrap">
+    <table class="tbl">
+        <thead><tr><th>Empresa</th><th>Status</th><th>Valor</th><th>Próx. vencimento</th><th>Pago até</th><th>Ambiente</th><th>ID da assinatura</th></tr></thead>
         <tbody>
         <?php foreach ($assinaturas as $a):
-            $badge = ['active'=>'active','overdue'=>'trial','pending'=>'basic','canceled'=>'inactive'][$a['status']] ?? 'free'; ?>
+            $badge = ['active'=>'tag-aprovada','overdue'=>'tag-rejeitada','pending'=>'tag-pendente','canceled'=>'tag-encerrada'][$a['status']] ?? ''; ?>
             <tr>
                 <td><strong><?= htmlspecialchars($a['nome_fantasia'] ?: $a['razao_social']) ?></strong></td>
-                <td><span class="badge-pill <?= $badge ?>"><?= htmlspecialchars($a['status']) ?></span></td>
-                <td><?= $brl($a['valor']) ?></td>
-                <td class="muted"><?= $a['proximo_vencimento'] ? date('d/m/Y', strtotime($a['proximo_vencimento'])) : '—' ?></td>
-                <td class="muted"><?= !empty($a['pago_ate']) ? date('d/m/Y', strtotime($a['pago_ate'])) : '—' ?></td>
-                <td class="muted"><?= htmlspecialchars($a['ambiente'] ?? '—') ?><?= ($a['ambiente'] ?? null) !== ($cfg['ambiente'] ?? 'sandbox') ? ' <span title="De outro ambiente: ignorada">⚠️</span>' : '' ?></td>
-                <td class="muted"><code><?= htmlspecialchars($a['asaas_subscription_id'] ?: '—') ?></code></td>
+                <td><span class="tag <?= $badge ?>"><?= htmlspecialchars($a['status']) ?></span></td>
+                <td class="t"><?= $brl($a['valor']) ?></td>
+                <td class="t sec"><?= $a['proximo_vencimento'] ? date('d/m/Y', strtotime($a['proximo_vencimento'])) : '—' ?></td>
+                <td class="t sec"><?= !empty($a['pago_ate']) ? date('d/m/Y', strtotime($a['pago_ate'])) : '—' ?></td>
+                <td class="sec"><?= htmlspecialchars($a['ambiente'] ?? '—') ?><?= ($a['ambiente'] ?? null) !== ($cfg['ambiente'] ?? 'sandbox') ? ' <span class="tag tag-pendente" title="De outro ambiente: ignorada">outro ambiente</span>' : '' ?></td>
+                <td><code><?= htmlspecialchars($a['asaas_subscription_id'] ?: '—') ?></code></td>
             </tr>
         <?php endforeach; ?>
-        <?php if (!$assinaturas): ?>
-            <tr><td colspan="7" style="text-align:center;padding:30px;color:#64748b;">Nenhuma assinatura ainda.</td></tr>
-        <?php endif; ?>
         </tbody>
     </table>
+    </div>
+    <?php else: ?>
+    <div class="empty-state">
+        <?= icon('wallet', 28) ?>
+        <h3>Nenhuma assinatura ainda</h3>
+        <p>As assinaturas aparecem aqui quando um gestor assina o plano na página de assinatura do painel.</p>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/_footer.php'; ?>

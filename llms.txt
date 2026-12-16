@@ -1,0 +1,36 @@
+# DOT-ON
+
+> DOT-ON é um sistema brasileiro de ponto eletrônico (REP-P, Registrador Eletrônico de Ponto via Programa) em conformidade com a Portaria MTP 671/2021, para empresas com funcionários no escritório e em home office. Plano único de R$ 49,90 por mês, com 30 dias grátis sem cartão de crédito.
+
+## Fatos principais
+
+- Categoria: ponto eletrônico online (SaaS), REP-P conforme a Portaria MTP 671/2021. Não exige relógio de ponto físico.
+- Como o funcionário bate o ponto: pelo portal web no navegador (celular ou computador, sem instalar aplicativo) ou pelo agente Windows. A batida pelo navegador registra a localização do aparelho.
+- Agente Windows: cronômetro do tempo trabalhado, aviso no fim previsto da jornada e detecção de ociosidade. O agente nunca registra a saída nem bloqueia a tela sozinho.
+- Comprovante: cada batida gera um Comprovante de Registro de Ponto (CRP) com QR Code, validável publicamente e sem login.
+- Integridade: NSR (Número Sequencial de Registro) sem lacunas e registros encadeados por hash SHA-256. Batidas anuladas não são apagadas; ações no painel ficam em trilha de auditoria.
+- Arquivos fiscais: AFD e AEJ no formato oficial do Ministério do Trabalho, com assinatura ICP-Brasil quando a empresa cadastra seu certificado A1.
+- Gestão: espelho de ponto em PDF, banco de horas, horas extras com solicitação e aprovação do gestor, justificativas com anexo, ajuste de ponto, escalas e tolerância, relatórios.
+- Envio automático da folha de ponto por e-mail (link pessoal, sem CPF nem PIS) em dias fixos do mês, semanal, quinzenal ou diário.
+- Implantação: cadastro pelo CNPJ (dados preenchidos automaticamente), importação de funcionários por CSV ou XLSX, e-mail de boas-vindas. Cadastro em cerca de 10 minutos.
+- Integração: API REST documentada (OpenAPI/Swagger).
+- Segurança: multi-tenant com isolamento por empresa, HTTPS, senhas com hash bcrypt.
+
+## Preço
+
+- Plano único: R$ 49,90 por mês, todos os recursos incluídos.
+- Teste grátis: 30 dias, sem cartão de crédito.
+- Pagamento após o teste: Pix, boleto ou cartão (cobrança via Asaas). Sem taxa de adesão e sem fidelidade; ao cancelar, o acesso continua até o fim do período pago.
+
+## Links
+
+- [Página inicial](https://dot-on.com.br/): visão geral, preço e perguntas frequentes
+- [Criar conta e começar o teste grátis](https://dot-on.com.br/app/signup.php)
+- [Documentação da API](https://dot-on.com.br/swagger.html)
+- [Validar um comprovante de ponto](https://dot-on.com.br/app/validar.php)
+
+## Contato
+
+- E-mail: contato@dot-on.com.br (comercial), suporte@dot-on.com.br (suporte)
+- WhatsApp: +55 11 92612-1566
+- Desenvolvido por Social Business Serviço, Barueri/SP
