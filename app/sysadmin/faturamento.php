@@ -22,15 +22,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'ativo'       => 1,
         ];
         // Só sobrescreve a chave se o campo veio preenchido (evita apagar por engano).
-        $novaChave = trim($_POST['api_key'] ?? '');
+        $novaChave = AsaasClient::normalizarChave($_POST['api_key'] ?? '');
         if ($novaChave !== '' && strpos($novaChave, '••') === false) $campos['api_key'] = $novaChave;
 
         $novoToken = trim($_POST['webhook_token'] ?? '');
         if ($novoToken !== '') $campos['webhook_token'] = $novoToken;
 
-        billing_salvar_config($campos);
-        sysadmin_log('billing_config', null, ['ambiente' => $campos['ambiente'], 'valor' => $campos['valor_plano']]);
-        $msg = 'Configuração de faturamento salva.'; $msg_tipo = 'success';
+        // A chave que vai valer (nova ou a já salva) precisa ser do ambiente escolhido
+        // e ser aceita pelo Asaas. Antes isso só aparecia quando um cliente tentava assinar.
+        $cfgAtual   = billing_config();
+        $chaveFinal = $campos['api_key'] ?? (string)($cfgAtual['api_key'] ?? '');
+        $mudouChave = isset($campos['api_key']);
+        $mudouAmb   = $campos['ambiente'] !== ($cfgAtual['ambiente'] ?? 'sandbox');
+        $erroChave  = '';
+        $avisoChave = '';
+        $nomeAmb    = fn($a) => $a === 'production' ? 'Produção' : 'Sandbox';
+
+        if ($chaveFinal !== '' && ($mudouChave || $mudouAmb)) {
+            $ambChave = AsaasClient::ambienteDaChave($chaveFinal);
+            if ($ambChave && $ambChave !== $campos['ambiente']) {
+                $erroChave = ($mudouChave ? 'A chave informada' : 'A chave salva') . ' é de ' . $nomeAmb($ambChave)
+                    . ', mas o ambiente escolhido é ' . $nomeAmb($campos['ambiente']) . '. '
+                    . ($mudouChave ? 'Troque o ambiente ou cole a chave certa.' : 'Cole a chave de ' . $nomeAmb($campos['ambiente']) . ' junto com a troca de ambiente.');
+            } else {
+                try {
+                    (new AsaasClient($chaveFinal, $campos['ambiente']))->validarCredencial();
+                } catch (AsaasException $e) {
+                    if ($e->getCode() >= 400 && $e->getCode() < 500) {
+                        $erroChave = 'O Asaas recusou a chave (' . $nomeAmb($campos['ambiente']) . '): ' . $e->getMessage()
+                            . '. Gere uma nova em Integrações → Chaves de API no painel do Asaas e cole aqui.';
+                    } else {
+                        // Asaas fora do ar/timeout: não impede salvar, mas avisa.
+                        $avisoChave = ' Não deu para validar a chave agora (' . $e->getMessage() . '); use "Testar conexão" depois.';
+                    }
+                }
+            }
+        }
+
+        if ($erroChave) {
+            $msg = 'Nada foi salvo. ' . $erroChave; $msg_tipo = 'error';
+        } else {
+            billing_salvar_config($campos);
+            sysadmin_log('billing_config', null, ['ambiente' => $campos['ambiente'], 'valor' => $campos['valor_plano'], 'chave_trocada' => $mudouChave]);
+            $msg = 'Configuração de faturamento salva.' . $avisoChave; $msg_tipo = $avisoChave ? 'error' : 'success';
+        }
     }
 
     if ($acao === 'gerar_token') {
@@ -106,6 +141,14 @@ $webhook_url = rtrim((require __DIR__ . '/../config/app.php')['base_url'], '/') 
 </div>
 <?php endif; ?>
 
+<?php $ambDaChave = $configurado ? AsaasClient::ambienteDaChave((string)$cfg['api_key']) : null;
+if ($ambDaChave && $ambDaChave !== ($cfg['ambiente'] ?? 'sandbox')): ?>
+<div class="notice erro" role="status">
+    <span><?= icon('alert', 17) ?>A chave salva é de <strong><?= $ambDaChave === 'production' ? 'Produção' : 'Sandbox' ?></strong>, mas o ambiente
+    está em <strong><?= ($cfg['ambiente'] ?? '') === 'production' ? 'Produção' : 'Sandbox' ?></strong>. As assinaturas vão falhar até isso bater.</span>
+</div>
+<?php endif; ?>
+
 <?php if (!$configurado): ?>
 <div class="notice info" role="status">
     <span><?= icon('info', 17) ?>O gateway ainda não está configurado. Preencha a <strong>chave de API do Asaas</strong> abaixo para
@@ -147,7 +190,11 @@ $webhook_url = rtrim((require __DIR__ . '/../config/app.php')['base_url'], '/') 
             </select>
         </label>
         <label class="cfg-row">
-            <span><strong>Chave da API (access_token)</strong><small><?= $configurado ? 'Já configurada. Deixe em branco para manter a atual.' : 'Copie do painel do Asaas, em Integrações.' ?></small></span>
+            <span><strong>Chave da API (access_token)</strong><small><?php if ($configurado):
+                $chaveSalva = AsaasClient::normalizarChave((string)$cfg['api_key']);
+                $ambSalva   = AsaasClient::ambienteDaChave($chaveSalva);
+                ?>Salva: <?= $ambSalva ? ($ambSalva === 'production' ? 'chave de Produção' : 'chave de Sandbox') : 'chave' ?> terminada em <code><?= htmlspecialchars(substr($chaveSalva, -4)) ?></code>.
+                Deixe em branco para manter.<?php else: ?>Copie do painel do Asaas, em Integrações → Chaves de API.<?php endif; ?></small></span>
             <input type="text" name="api_key" autocomplete="off" style="width:min(100%,360px)"
                 placeholder="<?= $configurado ? '•••••••• (deixe em branco para manter)' : '$aact_...' ?>">
         </label>

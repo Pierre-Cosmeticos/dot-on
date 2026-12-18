@@ -34,9 +34,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (Throwable $e) {
                 error_log('DOT-ON assinar empresa ' . $empresa_id . ': ' . $e->getMessage());
                 // Só mensagens do gateway/validações vão para a tela; o resto fica no log.
-                $msg = $e instanceof AsaasException
+                // 401/403 = credencial do DOT-ON no Asaas (problema nosso, não do cliente).
+                $erroCredencial = $e instanceof AsaasException && in_array($e->getCode(), [401, 403], true);
+                $msg = $erroCredencial
+                    ? 'O pagamento online está temporariamente indisponível. Tente novamente mais tarde ou fale com o suporte.'
+                    : ($e instanceof AsaasException
                     ? 'Não foi possível criar a assinatura: ' . $e->getMessage()
-                    : 'Não foi possível criar a assinatura agora. Tente novamente em alguns minutos ou fale com o suporte.';
+                    : 'Não foi possível criar a assinatura agora. Tente novamente em alguns minutos ou fale com o suporte.');
                 $msg_tipo = 'error';
             }
         }
