@@ -24,8 +24,29 @@ class AsaasClient {
     private string $baseUrl;
     private string $apiKey;
 
+    /**
+     * Limpa a chave colada no painel: tira espaços/quebras/caracteres invisíveis
+     * (inclusive no meio), aspas em volta e repõe o "$" inicial quando ele se
+     * perdeu ("aact_..." → "$aact_..."). Sem isso o Asaas responde
+     * "A chave de API fornecida é inválida".
+     */
+    public static function normalizarChave(string $chave): string {
+        $chave = preg_replace('/[\s\x{00A0}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $chave) ?? trim($chave);
+        $chave = trim($chave, "\"'`");
+        if (strncmp($chave, 'aact_', 5) === 0) $chave = '$' . $chave;
+        return $chave;
+    }
+
+    /** Ambiente indicado pelo prefixo da chave ($aact_prod_ / $aact_hmlg_), ou null se a chave não diz. */
+    public static function ambienteDaChave(string $chave): ?string {
+        $chave = self::normalizarChave($chave);
+        if (strncmp($chave, '$aact_prod_', 11) === 0) return 'production';
+        if (strncmp($chave, '$aact_hmlg_', 11) === 0) return 'sandbox';
+        return null;
+    }
+
     public function __construct(string $apiKey, string $ambiente = 'sandbox') {
-        $this->apiKey  = trim($apiKey);
+        $this->apiKey  = self::normalizarChave($apiKey);
         $this->baseUrl = $ambiente === 'production'
             ? 'https://api.asaas.com/v3'
             : 'https://sandbox.asaas.com/api/v3';
